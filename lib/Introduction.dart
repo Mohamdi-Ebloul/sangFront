@@ -1,11 +1,11 @@
 // ignore_for_file:file_names
 
-import 'package:demna/HomePage.dart';
+
 import 'package:flutter/material.dart';
 import 'package:introduction_screen/introduction_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'main.dart';
+
 
 class welcomescreen extends StatefulWidget {
   const welcomescreen({
@@ -17,29 +17,32 @@ class welcomescreen extends StatefulWidget {
 }
 
 class _welcomescreenState extends State<welcomescreen> {
+  late bool firstOpen;
+
+  @override
+  void initState() {
+    super.initState();
+    firstOpen = true;
+    getcred();
+  }
+
   Future<void> _onIntroEnd(context) async {
     SharedPreferences pref = await SharedPreferences.getInstance();
     await pref.setBool("firstOpen", false);
 
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (context) => HomePage()));
+    if (mounted) {
+      Navigator.of(context).pushReplacementNamed('/login');
+    }
   }
 
   void getcred() async {
     SharedPreferences pref = await SharedPreferences.getInstance();
     setState(() {
-      con = pref.getInt("con")!;
-      id = pref.getInt("id")!;
-      firstOpen = pref.getBool("firstOpen")!;
+      firstOpen = pref.getBool("firstOpen") ?? true;
     });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    getcred();
+    
     Future.delayed(const Duration(seconds: 3), () {
-      if (!firstOpen) {
+      if (!firstOpen && mounted) {
         _onIntroEnd(context);
       }
     });

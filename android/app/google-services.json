@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "573426730608",
+    "project_id": "banquesang",
+    "storage_bucket": "banquesang.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:573426730608:android:d5c8ba8624c05a274b96b5",
+        "android_client_info": {
+          "package_name": "com.example.demna"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCYJWvMaesI-0emsg-PoPyhzJcCNORTP3Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
