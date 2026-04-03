@@ -1,7 +1,13 @@
 /// API configuration and constants
 class ApiConstants {
-  /// Base API URL - Change this to your backend server URL
-  static const String baseUrl = 'http://192.168.1.99:8000/api';
+  /// Base API URL.
+  ///
+  /// Override with:
+  /// flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000/api
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://192.168.1.44:8000/api',
+  );
 
   /// Timeouts
   static const int connectTimeout = 30000; // 30 seconds
@@ -65,7 +71,7 @@ class BloodTypes {
 }
 
 /// Mauritanian Wilayas (Regions)
-class AlgerianWilayas {
+class MauritanieWilayas {
   static const List<String> all = [
     'Adrar',
     'Assaba',

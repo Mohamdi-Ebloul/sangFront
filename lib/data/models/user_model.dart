@@ -18,12 +18,25 @@ class UserModel extends Equatable {
     this.deviceToken,
   });
 
+  static int _parseId(dynamic value) {
+    if (value is int) {
+      return value;
+    }
+    if (value is num) {
+      return value.toInt();
+    }
+    if (value is String) {
+      return int.tryParse(value) ?? 0;
+    }
+    return 0;
+  }
+
   /// Factory constructor to create UserModel from JSON
   factory UserModel.fromJson(Map<String, dynamic> json) {
     return UserModel(
-      id: json['id'] as int,
+      id: _parseId(json['id']),
       name: json['name'] as String? ?? '',
-      phone: json['phone'] as String,
+      phone: json['phone'] as String? ?? '',
       dateNaissance: json['date_naissance'] as String?,
       wilaya: json['wilaya'] as String? ?? '',
       deviceToken: json['device_token'] as String?,

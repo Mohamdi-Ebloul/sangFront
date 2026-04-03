@@ -5,6 +5,7 @@ import 'package:get_it/get_it.dart';
 import '../../data/models/auth_response_model.dart';
 import '../../data/models/user_model.dart';
 import '../../data/services/api_service.dart';
+import '../../utils/api_constants.dart' as app_constants;
 import 'donor_cubit.dart';
 
 /// Events for AuthCubit
@@ -183,13 +184,20 @@ class AuthCubit extends Cubit<AuthState> {
   /// Check if user is already logged in
   Future<void> checkAuthStatus() async {
     try {
-      final isLoggedIn = prefs.getBool(StorageKeys.isLoggedIn) ?? false;
-      final accessToken = prefs.getString(StorageKeys.accessToken);
+      final isLoggedIn =
+          prefs.getBool(app_constants.StorageKeys.isLoggedIn) ?? false;
+      final accessToken =
+          prefs.getString(app_constants.StorageKeys.accessToken);
       if (isLoggedIn && accessToken != null && accessToken.isNotEmpty) {
-        final userId = prefs.getInt(StorageKeys.userId);
-        final userName = prefs.getString(StorageKeys.userName) ?? '';
-        final userPhone = prefs.getString(StorageKeys.userPhone) ?? '';
-        final userWilaya = prefs.getString(StorageKeys.userWilaya) ?? '';
+        final userId = prefs.getInt(app_constants.StorageKeys.userId);
+        final userName =
+            prefs.getString(app_constants.StorageKeys.userName) ?? '';
+        final userPhone =
+            prefs.getString(app_constants.StorageKeys.userPhone) ?? '';
+        final userDateNaissance =
+            prefs.getString(app_constants.StorageKeys.userDateNaissance);
+        final userWilaya =
+            prefs.getString(app_constants.StorageKeys.userWilaya) ?? '';
 
         apiService.setAccessToken(accessToken);
         await _refreshDonorProfileCache();
@@ -198,6 +206,10 @@ class AuthCubit extends Cubit<AuthState> {
           id: userId ?? 0,
           name: userName,
           phone: userPhone,
+          dateNaissance:
+              (userDateNaissance != null && userDateNaissance.isNotEmpty)
+                  ? userDateNaissance
+                  : null,
           wilaya: userWilaya,
         );
 
@@ -225,9 +237,12 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> updateProfile({
-    required String name,
-    required String phone,
-    required String wilaya,
+    String? name,
+    String? phone,
+    String? wilaya,
+    String? bloodType,
+    String? lastDonationDate,
+    String? dateNaissance,
   }) async {
     final currentState = state;
     if (currentState is! AuthSuccess) {
@@ -235,35 +250,48 @@ class AuthCubit extends Cubit<AuthState> {
       return;
     }
 
+    if (name == null &&
+        phone == null &&
+        wilaya == null &&
+        bloodType == null &&
+        lastDonationDate == null &&
+        dateNaissance == null) {
+      emit(const AuthFailure('Aucune modification a enregistrer'));
+      emit(currentState);
+      return;
+    }
+
     emit(const AuthLoading());
 
     try {
-      final updatedUser = await apiService.updateDonorProfile(
+      final response = await apiService.updateDonorProfile(
         name: name,
         phone: phone,
         wilaya: wilaya,
+        bloodType: bloodType,
+        lastDonationDate: lastDonationDate,
+        dateNaissance: dateNaissance,
       );
 
-      await prefs.setString(StorageKeys.userName, updatedUser.name);
-      await prefs.setString(StorageKeys.userPhone, updatedUser.phone);
-      await prefs.setString(StorageKeys.userWilaya, updatedUser.wilaya);
+      final mergedResponse = AuthResponseModel(
+        user: response.user,
+        donor: response.donor,
+        accessToken: response.accessToken.isNotEmpty
+            ? response.accessToken
+            : currentState.accessToken,
+        refreshToken: response.refreshToken.isNotEmpty
+            ? response.refreshToken
+            : (prefs.getString(app_constants.StorageKeys.refreshToken) ?? ''),
+      );
+
+      await _saveTokens(mergedResponse);
+      apiService.setAccessToken(mergedResponse.accessToken);
+      await _storeDonorFromResponse(mergedResponse);
 
       emit(AuthSuccess(
-        user: currentState.user.copyWith(
-          name: updatedUser.name,
-          phone: updatedUser.phone,
-          wilaya: updatedUser.wilaya,
-        ),
-        accessToken: currentState.accessToken,
+        user: mergedResponse.user,
+        accessToken: mergedResponse.accessToken,
       ));
-
-      if (GetIt.I.isRegistered<DonorCubit>()) {
-        await GetIt.I<DonorCubit>().updateStoredDonorUser(
-          name: updatedUser.name,
-          phone: updatedUser.phone,
-          wilaya: updatedUser.wilaya,
-        );
-      }
     } catch (e) {
       emit(AuthFailure('Failed to update profile: $e'));
       emit(currentState);
@@ -272,13 +300,32 @@ class AuthCubit extends Cubit<AuthState> {
 
   /// Save tokens to SharedPreferences
   Future<void> _saveTokens(AuthResponseModel response) async {
-    await prefs.setString(StorageKeys.accessToken, response.accessToken);
-    await prefs.setString(StorageKeys.refreshToken, response.refreshToken);
-    await prefs.setInt(StorageKeys.userId, response.user.id);
-    await prefs.setString(StorageKeys.userName, response.user.name);
-    await prefs.setString(StorageKeys.userPhone, response.user.phone);
-    await prefs.setString(StorageKeys.userWilaya, response.user.wilaya);
-    await prefs.setBool(StorageKeys.isLoggedIn, true);
+    await prefs.setString(
+      app_constants.StorageKeys.accessToken,
+      response.accessToken,
+    );
+    await prefs.setString(
+      app_constants.StorageKeys.refreshToken,
+      response.refreshToken,
+    );
+    await prefs.setInt(app_constants.StorageKeys.userId, response.user.id);
+    await prefs.setString(
+      app_constants.StorageKeys.userName,
+      response.user.name,
+    );
+    await prefs.setString(
+      app_constants.StorageKeys.userPhone,
+      response.user.phone,
+    );
+    await prefs.setString(
+      app_constants.StorageKeys.userDateNaissance,
+      response.user.dateNaissance ?? '',
+    );
+    await prefs.setString(
+      app_constants.StorageKeys.userWilaya,
+      response.user.wilaya,
+    );
+    await prefs.setBool(app_constants.StorageKeys.isLoggedIn, true);
   }
 
   Future<void> _refreshDonorProfileCache() async {

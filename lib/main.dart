@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'firebase_options.dart';
+import 'presentation/screens/hospital_aprox.dart';
 import 'presentation/screens/login_screen.dart';
 import 'presentation/screens/register_screen.dart';
 import 'presentation/screens/home_screen.dart';
@@ -10,6 +11,7 @@ import 'presentation/screens/search_donors_screen.dart';
 import 'presentation/screens/create_blood_request_screen.dart';
 import 'presentation/screens/notifications_screen.dart';
 import 'presentation/screens/profile_screen.dart';
+import 'presentation/screens/edit_profile_screen.dart';
 import 'presentation/screens/splash_screen.dart';
 import 'presentation/screens/donor_detail_screen.dart';
 import 'presentation/cubits/auth_cubit.dart';
@@ -78,7 +80,9 @@ class MyApp extends StatelessWidget {
           '/register': (context) => const RegisterScreen(),
           '/home': (context) => const HomeScreen(),
           '/profile': (context) => const ProfileScreen(),
+          '/edit_profile': (context) => const EditProfileScreen(),
           '/search_donors': (context) => const SearchDonorsScreen(),
+          '/hospital_approx': (context) => const HospitalApproxScreen(),
           '/create_request': (context) => const CreateBloodRequestScreen(),
           '/notifications': (context) => const NotificationsScreen(),
         },

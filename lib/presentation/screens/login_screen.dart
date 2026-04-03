@@ -15,7 +15,13 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _isPasswordField = true;
+  bool _isPasswordVisible = false;
+  String _selectedDialCode = '+222';
+  String _completePhoneNumber = '';
+
+  static const _primaryRed = Color(0xFFD32F2F);
+  static const _lightPink = Color(0xFFFCE4EC);
+  static const _backgroundPink = Color(0xFFFDF0F0);
 
   @override
   void dispose() {
@@ -24,144 +30,352 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  String _buildFullPhoneNumber() {
+    if (_completePhoneNumber.isNotEmpty) {
+      return _completePhoneNumber.replaceAll(' ', '');
+    }
+
+    final rawPhone = _phoneController.text.trim().replaceAll(' ', '');
+    final normalizedPhone =
+        rawPhone.startsWith('0') ? rawPhone.substring(1) : rawPhone;
+    return '$_selectedDialCode$normalizedPhone';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Connexion'),
-        centerTitle: true,
-      ),
+      backgroundColor: _backgroundPink,
       body: BlocListener<AuthCubit, AuthState>(
         listener: (context, state) {
           if (state is AuthSuccess) {
-            Fluttertoast.showToast(msg: 'Connexion reussie !');
+            Fluttertoast.showToast(msg: 'Connexion réussie !');
             Navigator.pushReplacementNamed(context, '/home');
           } else if (state is AuthFailure) {
             Fluttertoast.showToast(msg: state.message);
           }
         },
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Form(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 40),
-                // Title
-                Text(
-                  'Plateforme de don de sang',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 40),
-                // Phone field
-                IntlPhoneField(
-                  initialCountryCode: 'MR',
-                  decoration: InputDecoration(
-                    labelText: 'Numero de telephone',
-                    hintText: 'Entrez votre numero',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  onChanged: (phone) {
-                    _phoneController.text = phone.completeNumber;
-                  },
-                  onSaved: (phone) {
-                    _phoneController.text = phone?.completeNumber ?? '';
-                  },
-                ),
-                const SizedBox(height: 20),
-                // Password field
-                TextFormField(
-                  controller: _passwordController,
-                  decoration: InputDecoration(
-                    labelText: 'Mot de passe',
-                    hintText: 'Entrez votre mot de passe',
-                    prefixIcon: const Icon(Icons.lock),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _isPasswordField
-                            ? Icons.visibility_off
-                            : Icons.visibility,
+        child: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 40),
+
+                      // Blood drop icon
+                      Center(
+                        child: Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            color: _primaryRed,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: const Icon(
+                            Icons.water_drop,
+                            color: Colors.white,
+                            size: 32,
+                          ),
+                        ),
                       ),
-                      onPressed: () {
-                        setState(() {
-                          _isPasswordField = !_isPasswordField;
-                        });
-                      },
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  obscureText: _isPasswordField,
-                  validator: (value) {
-                    if (value?.isEmpty ?? true) {
-                      return 'Le mot de passe est obligatoire';
-                    }
-                    if ((value?.length ?? 0) < 6) {
-                      return 'Le mot de passe doit contenir au moins 6 caracteres';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 30),
-                // Login button
-                BlocBuilder<AuthCubit, AuthState>(
-                  builder: (context, state) {
-                    final isLoading = state is AuthLoading;
-                    return ElevatedButton(
-                      onPressed: isLoading
-                          ? null
-                          : () {
-                              if (_phoneController.text.isNotEmpty &&
-                                  _passwordController.text.isNotEmpty) {
-                                context.read<AuthCubit>().login(
-                                      phone: _phoneController.text,
-                                      password: _passwordController.text,
-                                    );
-                              } else {
-                                Fluttertoast.showToast(
-                                  msg: 'Veuillez remplir tous les champs',
-                                );
-                              }
-                            },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: isLoading
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Text(
-                                'Se connecter',
-                                style: TextStyle(fontSize: 16),
+
+                      const SizedBox(height: 24),
+
+                      // Title
+                      const Center(
+                        child: Text(
+                          'Bon retour',
+                          style: TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      // Subtitle
+                      const Center(
+                        child: Text(
+                          'Connectez-vous pour continuer à sauver des vies',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 15,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 32),
+
+                      // White card
+                      Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.05),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Phone field
+                            const Text(
+                              'NUMERO DE TELEPHONE',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.black87,
+                                letterSpacing: 0.8,
                               ),
+                            ),
+                            const SizedBox(height: 8),
+                            IntlPhoneField(
+                              controller: _phoneController,
+                              initialCountryCode: 'MR',
+                              disableLengthCheck: true,
+                              keyboardType: TextInputType.phone,
+                              invalidNumberMessage: 'Numero invalide',
+                              onCountryChanged: (country) {
+                                _selectedDialCode = country.dialCode.startsWith('+')
+                                    ? country.dialCode
+                                    : '+${country.dialCode}';
+                              },
+                              onChanged: (phone) {
+                                _completePhoneNumber =
+                                    phone.completeNumber.replaceAll(' ', '');
+                              },
+                              decoration: InputDecoration(
+                                hintText: 'Ex: 0612345678',
+                                hintStyle: const TextStyle(color: Colors.black26),
+                                filled: true,
+                                fillColor: const Color(0xFFF5F5F5),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: BorderSide.none,
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 14,
+                                ),
+                              ),
+                            ),
+
+                            const SizedBox(height: 20),
+
+                            // Password field
+                            const Text(
+                              'MOT DE PASSE',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.black87,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            TextFormField(
+                              controller: _passwordController,
+                              obscureText: !_isPasswordVisible,
+                              decoration: InputDecoration(
+                                hintText: '••••••••',
+                                hintStyle: const TextStyle(color: Colors.black26),
+                                filled: true,
+                                fillColor: const Color(0xFFF5F5F5),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: BorderSide.none,
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 14,
+                                ),
+                                suffixIcon: IconButton(
+                                  icon: Icon(
+                                    _isPasswordVisible
+                                        ? Icons.visibility
+                                        : Icons.visibility_outlined,
+                                    color: Colors.black45,
+                                  ),
+                                  onPressed: () {
+                                    setState(() {
+                                      _isPasswordVisible = !_isPasswordVisible;
+                                    });
+                                  },
+                                ),
+                              ),
+                            ),
+
+                            // Forgot password
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: () {
+                                  // TODO: navigate to forgot password
+                                },
+                                style: TextButton.styleFrom(
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: const Size(0, 36),
+                                ),
+                                child: const Text(
+                                  'Mot de passe oublié',
+                                  style: TextStyle(
+                                    color: _primaryRed,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                            const SizedBox(height: 8),
+
+                            // Login button
+                            BlocBuilder<AuthCubit, AuthState>(
+                              builder: (context, state) {
+                                final isLoading = state is AuthLoading;
+                                return SizedBox(
+                                  width: double.infinity,
+                                  height: 52,
+                                  child: ElevatedButton(
+                                    onPressed: isLoading
+                                        ? null
+                                        : () {
+                                            if (_phoneController.text.isNotEmpty &&
+                                                _passwordController.text.isNotEmpty) {
+                                              final fullPhone = _buildFullPhoneNumber();
+                                              context.read<AuthCubit>().login(
+                                                phone: fullPhone,
+                                                    password: _passwordController.text,
+                                                  );
+                                            } else {
+                                              Fluttertoast.showToast(
+                                                msg: 'Veuillez remplir tous les champs',
+                                              );
+                                            }
+                                          },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: _primaryRed,
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(30),
+                                      ),
+                                      elevation: 0,
+                                    ),
+                                    child: isLoading
+                                        ? const SizedBox(
+                                            height: 20,
+                                            width: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        : const Text(
+                                            'Se connecter',
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                  ),
+                                );
+                              },
+                            ),
+
+                            const SizedBox(height: 20),
+
+                            // Register link
+                            Center(
+                              child: Text(
+                                'Pas encore de compte ?',
+                                style: TextStyle(
+                                  color: Colors.black54,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 52,
+                              child: OutlinedButton(
+                                onPressed: () {
+                                  Navigator.pushNamed(context, '/register');
+                                },
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: _lightPink,
+                                  foregroundColor: Colors.black87,
+                                  side: BorderSide.none,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(30),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Créer un compte',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    );
-                  },
+
+                      const SizedBox(height: 32),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 20),
-                // Register link
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+              ),
+
+              // Footer links
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Vous n\'avez pas de compte ? '),
                     TextButton(
-                      onPressed: () {
-                        Navigator.pushNamed(context, '/register');
-                      },
-                      child: const Text('S\'inscrire'),
+                      onPressed: () {},
+                      child: const Text(
+                        "CONDITIONS\nD'UTILISATION",
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.black54,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {},
+                      child: const Text(
+                        "POLITIQUE DE\nCONFIDENTIALITÉ",
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.black54,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

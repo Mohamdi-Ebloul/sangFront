@@ -5,7 +5,6 @@ import '../models/auth_response_model.dart';
 import '../models/blood_request_model.dart';
 import '../models/blood_stock_model.dart';
 import '../models/donor_model.dart';
-import '../models/user_model.dart';
 import '../../utils/api_constants.dart';
 
 /// Exception thrown when API request fails
@@ -152,29 +151,55 @@ class ApiService {
 
   /// Update authenticated donor profile
   /// PATCH /api/auth/donor-profile/
-  Future<UserModel> updateDonorProfile({
-    required String name,
-    required String phone,
-    required String wilaya,
+  Future<AuthResponseModel> updateDonorProfile({
+    String? name,
+    String? phone,
+    String? wilaya,
+    String? bloodType,
+    String? lastDonationDate,
+    String? dateNaissance,
   }) async {
     try {
+      final data = <String, dynamic>{
+        if (name != null) 'name': name,
+        if (phone != null) 'phone': phone,
+        if (wilaya != null) 'wilaya': wilaya,
+        if (bloodType != null) 'blood_type': bloodType,
+        if (lastDonationDate != null) 'last_donation_date': lastDonationDate,
+        if (dateNaissance != null) 'date_naissance': dateNaissance,
+      };
+
+      if (data.isEmpty) {
+        throw ApiException('No fields provided for profile update');
+      }
+
       final response = await _dio.patch(
         ApiConstants.donorProfileEndpoint,
-        data: {
-          'name': name,
-          'phone': phone,
-          'wilaya': wilaya,
-        },
+        data: data,
       );
 
       if (response.statusCode! >= 200 && response.statusCode! < 300) {
-        return UserModel.fromJson(response.data);
+        return AuthResponseModel.fromJson(response.data);
       }
+      print('Failed to update profile: ${response.statusCode} - ${response.data}');
 
       throw ApiException('Failed to update profile');
     } on DioException catch (e) {
+      print(
+        'DioException during profile update: '
+        'type=${e.type}, '
+        'message=${e.message}, '
+        'error=${e.error}, '
+        'uri=${e.requestOptions.uri}, '
+        'method=${e.requestOptions.method}, '
+        'data=${e.requestOptions.data}, '
+        'status=${e.response?.statusCode}, '
+        'response=${e.response?.data}',
+      );
+
       throw _handleDioException(e);
     } catch (e) {
+      print('Exception during profile update: $e');
       throw ApiException('Unknown error occurred: $e');
     }
   }
@@ -397,6 +422,10 @@ class ApiService {
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
         return ApiException('Connection timeout');
+      case DioExceptionType.connectionError:
+        return ApiException(
+          'Connection error: ${e.error ?? e.message ?? 'Unable to reach server'}',
+        );
       case DioExceptionType.sendTimeout:
         return ApiException('Send timeout');
       case DioExceptionType.receiveTimeout:
@@ -410,8 +439,12 @@ class ApiService {
         return ApiException(message, statusCode: statusCode);
       case DioExceptionType.cancel:
         return ApiException('Request cancelled');
+      case DioExceptionType.badCertificate:
+        return ApiException('Bad certificate');
       default:
-        return ApiException('Network error: ${e.message}');
+        return ApiException(
+          'Network error: ${e.error ?? e.message ?? 'Unknown network error'}',
+        );
     }
   }
 }

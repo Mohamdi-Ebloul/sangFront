@@ -43,12 +43,29 @@ class DonorModel extends Equatable {
     required this.restrictionReason,
   });
 
+  static int _parseId(dynamic value) {
+    if (value is int) {
+      return value;
+    }
+    if (value is num) {
+      return value.toInt();
+    }
+    if (value is String) {
+      return int.tryParse(value) ?? 0;
+    }
+    return 0;
+  }
+
   /// Factory constructor to create DonorModel from JSON
   factory DonorModel.fromJson(Map<String, dynamic> json) {
+    final userJson = json['user'] is Map<String, dynamic>
+        ? json['user'] as Map<String, dynamic>
+        : <String, dynamic>{};
+
     return DonorModel(
-      id: json['id'] as int,
-      user: UserModel.fromJson(json['user']),
-      bloodType: json['blood_type'] as String,
+      id: _parseId(json['id']),
+      user: UserModel.fromJson(userJson),
+      bloodType: json['blood_type'] as String? ?? 'O+',
       lastDonationDate: json['last_donation_date'] as String?,
       dateNaissance: json['date_naissance'] as String?,
       isEligible: json['is_eligible'] as bool? ?? true,

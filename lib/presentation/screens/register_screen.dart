@@ -17,320 +17,525 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _dateNaissanceController = TextEditingController();
-  final _wilayaController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
   String? _selectedBloodType;
   String? _selectedWilaya;
-  bool _isDonor = false;
-  bool _isPasswordField = true;
-  bool _isConfirmPasswordField = true;
+  String _selectedDialCode = '+222';
+  String _completePhoneNumber = '';
+  bool _isPasswordVisible = false;
+  bool _isConfirmPasswordVisible = false;
+
+  static const _primaryRed = Color(0xFFD32F2F);
+  static const _backgroundBeige = Color(0xFFF5F0EB);
 
   @override
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
     _dateNaissanceController.dispose();
-    _wilayaController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
   }
 
+  String _buildFullPhoneNumber() {
+    if (_completePhoneNumber.isNotEmpty) {
+      return _completePhoneNumber.replaceAll(' ', '');
+    }
+
+    final rawPhone = _phoneController.text.trim().replaceAll(' ', '');
+    final normalizedPhone =
+        rawPhone.startsWith('0') ? rawPhone.substring(1) : rawPhone;
+    return '$_selectedDialCode$normalizedPhone';
+  }
+
+  InputDecoration _fieldDecoration({
+    required String label,
+    required String hint,
+    required IconData icon,
+    Widget? suffix,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      labelStyle: const TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        color: Colors.black87,
+        letterSpacing: 0.8,
+      ),
+      hintText: hint,
+      hintStyle: const TextStyle(color: Colors.black26, fontSize: 14),
+      prefixIcon: Icon(icon, color: Colors.black38, size: 20),
+      suffixIcon: suffix,
+      filled: true,
+      fillColor: const Color(0xFFF0EEEC),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: _primaryRed, width: 1.5),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      floatingLabelBehavior: FloatingLabelBehavior.never,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Inscription'),
-        centerTitle: true,
-      ),
+      backgroundColor: _backgroundBeige,
       body: BlocListener<AuthCubit, AuthState>(
         listener: (context, state) {
           if (state is AuthSuccess) {
-            Fluttertoast.showToast(msg: 'Inscription reussie !');
+            Fluttertoast.showToast(msg: 'Inscription réussie !');
             Navigator.pushReplacementNamed(context, '/home');
           } else if (state is AuthFailure) {
             Fluttertoast.showToast(msg: state.message);
           }
         },
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 20),
-              // Title
-              Text(
-                'Creer un compte',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 30),
-              // Name field
-              TextFormField(
-                controller: _nameController,
-                decoration: InputDecoration(
-                  labelText: 'Nom complet',
-                  hintText: 'Entrez votre nom complet',
-                  prefixIcon: const Icon(Icons.person),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                validator: (value) {
-                  if (value?.isEmpty ?? true) {
-                    return 'Le nom est obligatoire';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 15),
-              // Phone field
-              IntlPhoneField(
-                initialCountryCode: 'MR',
-                decoration: InputDecoration(
-                  labelText: 'Numero de telephone',
-                  hintText: 'Entrez votre numero',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                onChanged: (phone) {
-                  _phoneController.text = phone.completeNumber;
-                },
-                onSaved: (phone) {
-                  _phoneController.text = phone?.completeNumber ?? '';
-                },
-              ),
-              const SizedBox(height: 15),
-              // Date de naissance field
-              TextFormField(
-                controller: _dateNaissanceController,
-                readOnly: true,
-                decoration: InputDecoration(
-                  labelText: 'Date de naissance',
-                  hintText: 'Choisir votre date de naissance',
-                  prefixIcon: const Icon(Icons.calendar_today),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                onTap: _pickDateNaissance,
-                validator: (value) {
-                  if (value?.isEmpty ?? true) {
-                    return 'La date de naissance est obligatoire';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 15),
-              // Wilaya dropdown
-              DropdownButtonFormField<String>(
-                initialValue: _selectedWilaya,
-                hint: const Text('Choisir une wilaya'),
-                decoration: InputDecoration(
-                  labelText: 'Wilaya',
-                  prefixIcon: const Icon(Icons.location_on),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                items: AlgerianWilayas.all.map((wilaya) {
-                  return DropdownMenuItem(
-                    value: wilaya,
-                    child: Text(wilaya),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  setState(() {
-                    _selectedWilaya = value;
-                  });
-                },
-                validator: (value) {
-                  if (value == null) {
-                    return 'La wilaya est obligatoire';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 15),
-              // Blood type checkbox
-              CheckboxListTile(
-                title: const Text('S\'inscrire comme donneur'),
-                value: _isDonor,
-                onChanged: (value) {
-                  setState(() {
-                    _isDonor = value ?? false;
-                  });
-                },
-              ),
-              // Blood type dropdown (shown if donor)
-              if (_isDonor)
-                Padding(
-                  padding: const EdgeInsets.only(top: 15),
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _selectedBloodType,
-                    hint: const Text('Choisir un groupe sanguin'),
-                    decoration: InputDecoration(
-                      labelText: 'Groupe sanguin',
-                      prefixIcon: const Icon(Icons.bloodtype),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 20),
+
+                // Logo + brand name
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: _primaryRed,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.water_drop,
+                        color: Colors.white,
+                        size: 22,
                       ),
                     ),
-                    items: BloodTypes.all.map((type) {
-                      return DropdownMenuItem(
-                        value: type,
-                        child: Text(type),
-                      );
-                    }).toList(),
-                    onChanged: (value) {
-                      setState(() {
-                        _selectedBloodType = value;
-                      });
-                    },
-                    validator: (value) {
-                      if (_isDonor && value == null) {
-                        return 'Le groupe sanguin est obligatoire';
-                      }
-                      return null;
-                    },
-                  ),
-                ),
-              const SizedBox(height: 15),
-              // Password field
-              TextFormField(
-                controller: _passwordController,
-                decoration: InputDecoration(
-                  labelText: 'Mot de passe',
-                  hintText: 'Entrez votre mot de passe',
-                  prefixIcon: const Icon(Icons.lock),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _isPasswordField
-                          ? Icons.visibility_off
-                          : Icons.visibility,
+                    const SizedBox(width: 10),
+                    const Text(
+                      'Vital Pulse',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: _primaryRed,
+                      ),
                     ),
-                    onPressed: () {
-                      setState(() {
-                        _isPasswordField = !_isPasswordField;
-                      });
-                    },
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+                  ],
                 ),
-                obscureText: _isPasswordField,
-                validator: (value) {
-                  if (value?.isEmpty ?? true) {
-                    return 'Le mot de passe est obligatoire';
-                  }
-                  if ((value?.length ?? 0) < 6) {
-                    return 'Le mot de passe doit contenir au moins 6 caracteres';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 15),
-              // Confirm password field
-              TextFormField(
-                controller: _confirmPasswordController,
-                decoration: InputDecoration(
-                  labelText: 'Confirmer le mot de passe',
-                  hintText: 'Confirmez votre mot de passe',
-                  prefixIcon: const Icon(Icons.lock),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _isConfirmPasswordField
-                          ? Icons.visibility_off
-                          : Icons.visibility,
+
+                const SizedBox(height: 28),
+
+                // Title
+                RichText(
+                  text: const TextSpan(
+                    style: TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.black87,
+                      height: 1.2,
                     ),
-                    onPressed: () {
-                      setState(() {
-                        _isConfirmPasswordField = !_isConfirmPasswordField;
-                      });
-                    },
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    children: [
+                      TextSpan(text: 'Prêt à '),
+                      TextSpan(
+                        text: 'Sauver',
+                        style: TextStyle(color: _primaryRed),
+                      ),
+                      TextSpan(text: ' une Vie ?'),
+                    ],
                   ),
                 ),
-                obscureText: _isConfirmPasswordField,
-                validator: (value) {
-                  if (value?.isEmpty ?? true) {
-                    return 'La confirmation du mot de passe est obligatoire';
-                  }
-                  if (value != _passwordController.text) {
-                    return 'Les mots de passe ne correspondent pas';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 30),
-              // Register button
-              BlocBuilder<AuthCubit, AuthState>(
-                builder: (context, state) {
-                  final isLoading = state is AuthLoading;
-                  return ElevatedButton(
-                    onPressed: isLoading
-                        ? null
-                        : () {
-                            if (_validateForm()) {
-                              context.read<AuthCubit>().register(
-                                    name: _nameController.text,
-                                    phone: _phoneController.text,
-                                  dateNaissance:
-                                    _dateNaissanceController.text,
-                                    wilaya: _selectedWilaya!,
-                                    password: _passwordController.text,
-                                    bloodType:
-                                        _isDonor ? _selectedBloodType : null,
-                                  );
-                            }
-                          },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: isLoading
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : const Text(
-                              'S\'inscrire',
-                              style: TextStyle(fontSize: 16),
+
+                const SizedBox(height: 8),
+
+                const Text(
+                  'Rejoignez notre communauté de donneurs.',
+                  style: TextStyle(fontSize: 14, color: Colors.black54),
+                ),
+
+                const SizedBox(height: 28),
+
+                // White card
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.05),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // NOM COMPLET
+                      _sectionLabel('NOM COMPLET'),
+                      const SizedBox(height: 6),
+                      TextFormField(
+                        controller: _nameController,
+                        decoration: _fieldDecoration(
+                          label: 'NOM COMPLET',
+                          hint: 'Jean Dupont',
+                          icon: Icons.person_outline,
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // TELEPHONE
+                      _sectionLabel('TELEPHONE'),
+                      const SizedBox(height: 6),
+                      IntlPhoneField(
+                        controller: _phoneController,
+                        initialCountryCode: 'MR',
+                        disableLengthCheck: true,
+                        keyboardType: TextInputType.phone,
+                        invalidNumberMessage: 'Numero invalide',
+                        onCountryChanged: (country) {
+                          _selectedDialCode = country.dialCode.startsWith('+')
+                              ? country.dialCode
+                              : '+${country.dialCode}';
+                        },
+                        onChanged: (phone) {
+                          _completePhoneNumber =
+                              phone.completeNumber.replaceAll(' ', '');
+                        },
+                        decoration: _fieldDecoration(
+                          label: 'TELEPHONE',
+                          hint: 'Ex: 0612345678',
+                          icon: Icons.phone_outlined,
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+                      // DATE DE NAISSANCE
+                      _sectionLabel('DATE DE NAISSANCE'),
+                      const SizedBox(height: 6),
+                      TextFormField(
+                        controller: _dateNaissanceController,
+                        readOnly: true,
+                        onTap: _pickDateNaissance,
+                        decoration: _fieldDecoration(
+                          label: 'DATE DE NAISSANCE',
+                          hint: 'YYYY-MM-DD',
+                          icon: Icons.calendar_today_outlined,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // WILAYA
+                      _sectionLabel('WILAYA'),
+                      const SizedBox(height: 6),
+                      DropdownButtonFormField<String>(
+                        value: _selectedWilaya,
+                        hint: const Text(
+                          'Sélectionnez votre wilaya',
+                          style: TextStyle(color: Colors.black38, fontSize: 14),
+                        ),
+                        icon: const Icon(Icons.keyboard_arrow_down_rounded,
+                            color: _primaryRed),
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.location_on_outlined,
+                              color: Colors.black38, size: 20),
+                          filled: true,
+                          fillColor: const Color(0xFFF0EEEC),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 16),
+                        ),
+                        items: MauritanieWilayas.all.map((wilaya) {
+                          return DropdownMenuItem(
+                            value: wilaya,
+                            child: Text(wilaya),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
+                          setState(() => _selectedWilaya = value);
+                        },
+                      ),
+
+
+                      // GROUPE SANGUIN
+                      _sectionLabel('GROUPE SANGUIN'),
+                      const SizedBox(height: 6),
+                      DropdownButtonFormField<String>(
+                        value: _selectedBloodType,
+                        hint: const Text(
+                          'Sélectionnez votre groupe',
+                          style: TextStyle(color: Colors.black38, fontSize: 14),
+                        ),
+                        icon: const Icon(Icons.keyboard_arrow_down_rounded,
+                            color: _primaryRed),
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.water_drop_outlined,
+                              color: Colors.black38, size: 20),
+                          filled: true,
+                          fillColor: const Color(0xFFF0EEEC),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 16),
+                        ),
+                        items: BloodTypes.all.map((type) {
+                          return DropdownMenuItem(
+                            value: type,
+                            child: Text(type),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
+                          setState(() => _selectedBloodType = value);
+                        },
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // MOT DE PASSE + CONFIRMATION (side by side)
+                      Row(
+                        children: [
+                          // MOT DE PASSE
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _sectionLabel('MOT DE PASSE'),
+                                const SizedBox(height: 6),
+                                TextFormField(
+                                  controller: _passwordController,
+                                  obscureText: !_isPasswordVisible,
+                                  decoration: InputDecoration(
+                                    hintText: '••••••••',
+                                    hintStyle: const TextStyle(
+                                        color: Colors.black26, fontSize: 14),
+                                    prefixIcon: const Icon(
+                                        Icons.lock_outline,
+                                        color: Colors.black38,
+                                        size: 20),
+                                    suffixIcon: GestureDetector(
+                                      onTap: () => setState(() =>
+                                          _isPasswordVisible =
+                                              !_isPasswordVisible),
+                                      child: Icon(
+                                        _isPasswordVisible
+                                            ? Icons.visibility
+                                            : Icons.visibility_off_outlined,
+                                        color: Colors.black38,
+                                        size: 18,
+                                      ),
+                                    ),
+                                    filled: true,
+                                    fillColor: const Color(0xFFF0EEEC),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 16),
+                                  ),
+                                ),
+                              ],
                             ),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 15),
-              // Login link
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text('Vous avez deja un compte ? '),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
-                    child: const Text('Connexion'),
+                          ),
+
+                          const SizedBox(width: 12),
+
+                          // CONFIRMATION
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _sectionLabel('CONFIRMATION'),
+                                const SizedBox(height: 6),
+                                TextFormField(
+                                  controller: _confirmPasswordController,
+                                  obscureText: !_isConfirmPasswordVisible,
+                                  decoration: InputDecoration(
+                                    hintText: '••••••••',
+                                    hintStyle: const TextStyle(
+                                        color: Colors.black26, fontSize: 14),
+                                    prefixIcon: const Icon(
+                                        Icons.verified_user_outlined,
+                                        color: Colors.black38,
+                                        size: 20),
+                                    suffixIcon: GestureDetector(
+                                      onTap: () => setState(() =>
+                                          _isConfirmPasswordVisible =
+                                              !_isConfirmPasswordVisible),
+                                      child: Icon(
+                                        _isConfirmPasswordVisible
+                                            ? Icons.visibility
+                                            : Icons.visibility_off_outlined,
+                                        color: Colors.black38,
+                                        size: 18,
+                                      ),
+                                    ),
+                                    filled: true,
+                                    fillColor: const Color(0xFFF0EEEC),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 16),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 24),
+
+                      // S'inscrire button
+                      BlocBuilder<AuthCubit, AuthState>(
+                        builder: (context, state) {
+                          final isLoading = state is AuthLoading;
+                          return SizedBox(
+                            width: double.infinity,
+                            height: 54,
+                            child: ElevatedButton(
+                              onPressed: isLoading
+                                  ? null
+                                  : () {
+                                      if (_validateForm()) {
+                                      final fullPhone = _buildFullPhoneNumber();
+                                        context.read<AuthCubit>().register(
+                                              name: _nameController.text,
+                                          phone: fullPhone,
+                                              dateNaissance:
+                                                  _dateNaissanceController.text,
+                                              wilaya: _selectedWilaya ?? '',
+                                              password:
+                                                  _passwordController.text,
+                                              bloodType: _selectedBloodType,
+                                            );
+                                      }
+                                    },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: _primaryRed,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(30),
+                                ),
+                                elevation: 0,
+                              ),
+                              child: isLoading
+                                  ? const SizedBox(
+                                      height: 20,
+                                      width: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          "S'inscrire",
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        SizedBox(width: 8),
+                                        Icon(Icons.arrow_forward, size: 18),
+                                      ],
+                                    ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              const SizedBox(height: 20),
-            ],
+                ),
+
+                const SizedBox(height: 24),
+
+                // Login link
+                Center(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        'Vous avez déjà un compte ?  ',
+                        style: TextStyle(color: Colors.black54, fontSize: 14),
+                      ),
+                      GestureDetector(
+                        onTap: () => Navigator.pop(context),
+                        child: const Text(
+                          'Connectez-vous',
+                          style: TextStyle(
+                            color: _primaryRed,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 32),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  /// Validate form fields
+  Widget _sectionLabel(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        color: Colors.black87,
+        letterSpacing: 0.8,
+      ),
+    );
+  }
+
   bool _validateForm() {
     if (_nameController.text.isEmpty) {
       Fluttertoast.showToast(msg: 'Le nom est obligatoire');
@@ -340,12 +545,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       Fluttertoast.showToast(msg: 'Le numero de telephone est obligatoire');
       return false;
     }
-    if (_selectedWilaya == null) {
-      Fluttertoast.showToast(msg: 'La wilaya est obligatoire');
-      return false;
-    }
-    if (_dateNaissanceController.text.isEmpty) {
-      Fluttertoast.showToast(msg: 'La date de naissance est obligatoire');
+    if (_selectedBloodType == null) {
+      Fluttertoast.showToast(msg: 'Le groupe sanguin est obligatoire');
       return false;
     }
     if (_passwordController.text.isEmpty) {
@@ -354,18 +555,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     if (_passwordController.text.length < 6) {
       Fluttertoast.showToast(
-        msg: 'Le mot de passe doit contenir au moins 6 caracteres',
-      );
+          msg: 'Le mot de passe doit contenir au moins 6 caractères');
       return false;
     }
     if (_passwordController.text != _confirmPasswordController.text) {
       Fluttertoast.showToast(msg: 'Les mots de passe ne correspondent pas');
-      return false;
-    }
-    if (_isDonor && _selectedBloodType == null) {
-      Fluttertoast.showToast(
-        msg: 'Le groupe sanguin est obligatoire pour les donneurs',
-      );
       return false;
     }
     return true;
@@ -374,14 +568,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _pickDateNaissance() async {
     final now = DateTime.now();
     final initialDate = DateTime(now.year - 18, now.month, now.day);
-    final firstDate = DateTime(1900, 1, 1);
-    final lastDate = now;
 
     final picked = await showDatePicker(
       context: context,
       initialDate: initialDate,
-      firstDate: firstDate,
-      lastDate: lastDate,
+      firstDate: DateTime(1900, 1, 1),
+      lastDate: now,
     );
 
     if (picked != null) {
