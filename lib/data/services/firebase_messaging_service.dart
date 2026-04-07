@@ -45,6 +45,7 @@ class FirebaseMessagingService {
   FirebaseMessagingService._internal();
 
   final FirebaseMessaging _firebaseMessaging = FirebaseMessaging.instance;
+  bool _isInitialized = false;
 
   // Callbacks for different notification states
   NotificationCallback? _onMessageCallback;
@@ -52,21 +53,24 @@ class FirebaseMessagingService {
 
   /// Initialize Firebase Messaging
   Future<void> initialize() async {
-    try {
-      // Request permissions (iOS)
-      final settings = await _firebaseMessaging.requestPermission(
-        alert: true,
-        announcement: false,
-        badge: true,
-        carPlay: false,
-        criticalAlert: false,
-        provisional: false,
-        sound: true,
-      );
+    if (_isInitialized) {
+      return;
+    }
 
-      debugPrint(
-        'User granted permission: ${settings.authorizationStatus}',
-      );
+    try {
+      final settings = await _firebaseMessaging.getNotificationSettings();
+
+      if (settings.authorizationStatus == AuthorizationStatus.notDetermined) {
+        await _firebaseMessaging.requestPermission(
+          alert: true,
+          announcement: false,
+          badge: true,
+          carPlay: false,
+          criticalAlert: false,
+          provisional: false,
+          sound: true,
+        );
+      }
 
       // Handle foreground messages
       FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
@@ -83,6 +87,8 @@ class FirebaseMessagingService {
       // Handle message opened from background
       FirebaseMessaging.onMessageOpenedApp.listen(_handleMessageOpenedApp);
 
+      _isInitialized = true;
+
       debugPrint('Firebase Messaging initialized successfully');
     } catch (e) {
       debugPrint('Error initializing Firebase Messaging: $e');
@@ -93,7 +99,6 @@ class FirebaseMessagingService {
   Future<String?> getToken() async {
     try {
       final token = await _firebaseMessaging.getToken();
-      debugPrint('FCM Token: $token');
       return token;
     } catch (e) {
       debugPrint('Error getting FCM token: $e');

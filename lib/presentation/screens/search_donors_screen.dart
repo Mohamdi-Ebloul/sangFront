@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../localization/app_localizations.dart';
 import '../../presentation/cubits/donor_cubit.dart';
 import '../../data/models/donor_model.dart';
+import '../widgets/app_bottom_navigation_bar.dart';
 
 /// Search Donors Screen
 class SearchDonorsScreen extends StatefulWidget {
@@ -14,7 +17,6 @@ class SearchDonorsScreen extends StatefulWidget {
 class _SearchDonorsScreenState extends State<SearchDonorsScreen> {
   final _searchController = TextEditingController();
   String _selectedFilter = 'Tous';
-  int _currentIndex = 2;
 
   static const _primaryRed = Color(0xFFCC1E1E);
   static const _backgroundBeige = Color(0xFFF5F0EB);
@@ -60,8 +62,8 @@ class _SearchDonorsScreenState extends State<SearchDonorsScreen> {
                         child: const Icon(Icons.person, color: Colors.white, size: 20),
                       ),
                       const SizedBox(width: 10),
-                      const Text(
-                        'Vital Pulse',
+                      Text(
+                        context.tr('app_name'),
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _primaryRed),
                       ),
                     ],
@@ -84,13 +86,13 @@ class _SearchDonorsScreenState extends State<SearchDonorsScreen> {
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _primaryRed, letterSpacing: 1.2),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'Donneurs',
+                    Text(
+                      context.tr('search_title'),
                       style: TextStyle(fontSize: 36, fontWeight: FontWeight.w900, color: Colors.black87),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Trouvez des donneurs à proximité prêts à partager le cadeau de la vie.',
+                    Text(
+                      context.tr('search_subtitle'),
                       style: TextStyle(fontSize: 14, color: Colors.black54, height: 1.4),
                     ),
 
@@ -179,11 +181,11 @@ class _SearchDonorsScreenState extends State<SearchDonorsScreen> {
                         }
 
                         if (state is! DonorsLoaded) {
-                          return const Padding(
+                          return Padding(
                             padding: EdgeInsets.only(top: 40),
                             child: Center(
                               child: Text(
-                                'Chargement des donneurs...',
+                                context.tr('search_loading'),
                                 style: TextStyle(color: Colors.black45, fontSize: 15),
                               ),
                             ),
@@ -211,9 +213,9 @@ class _SearchDonorsScreenState extends State<SearchDonorsScreen> {
                         }
 
                         if (donors.isEmpty) {
-                          return const Padding(
+                          return Padding(
                             padding: EdgeInsets.only(top: 40),
-                            child: Center(child: Text('Aucun donneur trouvé', style: TextStyle(color: Colors.black45, fontSize: 15))),
+                            child: Center(child: Text(context.tr('search_no_results'), style: const TextStyle(color: Colors.black45, fontSize: 15))),
                           );
                         }
 
@@ -244,56 +246,13 @@ class _SearchDonorsScreenState extends State<SearchDonorsScreen> {
               ),
             ),
 
-            _buildBottomNav(),
+            const AppBottomNavigationBar(currentIndex: 2),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildBottomNav() {
-    final items = [
-      {'icon': Icons.home_outlined, 'label': 'HOME', 'route': '/home'},
-      {'icon': Icons.water_drop_outlined, 'label': 'REQUESTS', 'route': '/create_request'},
-      {'icon': Icons.people_outline, 'label': 'DONORS', 'route': null},
-      {'icon': Icons.local_hospital_outlined, 'label': 'HOSPITALS', 'route': '/hospital_approx'},
-      {'icon': Icons.person_outline, 'label': 'PROFILE', 'route': '/profile'},
-    ];
-
-    return Container(
-      decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFEEEEEE)))),
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: List.generate(items.length, (i) {
-          final isActive = i == _currentIndex;
-          return GestureDetector(
-            onTap: () {
-              final route = items[i]['route'] as String?;
-              if (route != null) Navigator.pushReplacementNamed(context, route);
-            },
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                isActive
-                    ? Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: const BoxDecoration(color: _primaryRed, shape: BoxShape.circle),
-                        child: Icon(items[i]['icon'] as IconData, color: Colors.white, size: 20),
-                      )
-                    : Icon(items[i]['icon'] as IconData, color: Colors.black38, size: 22),
-                const SizedBox(height: 4),
-                Text(
-                  items[i]['label'] as String,
-                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: isActive ? _primaryRed : Colors.black38, letterSpacing: 0.5),
-                ),
-              ],
-            ),
-          );
-        }),
-      ),
-    );
-  }
 }
 
 class _DonorCard extends StatelessWidget {

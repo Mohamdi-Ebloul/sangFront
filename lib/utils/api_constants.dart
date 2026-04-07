@@ -3,33 +3,44 @@ class ApiConstants {
   /// Base API URL.
   ///
   /// Override with:
-  /// flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000/api
-  static const String baseUrl = String.fromEnvironment(
+  /// flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/
+  static const String _rawBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://192.168.1.44:8000/api',
+    defaultValue: 'http://192.168.1.211:8000/api',
   );
+
+  static String get baseUrl =>
+      _rawBaseUrl.endsWith('/') ? _rawBaseUrl : '$_rawBaseUrl/';
 
   /// Timeouts
   static const int connectTimeout = 30000; // 30 seconds
   static const int receiveTimeout = 30000; // 30 seconds
 
   /// Authentication endpoints
-  static const String registerEndpoint = '/auth/register/';
-  static const String loginEndpoint = '/auth/login/';
-  static const String tokenRefreshEndpoint = '/auth/token/refresh/';
-  static const String deviceTokenEndpoint = '/auth/device-token/';
-  static const String donorProfileEndpoint = '/auth/donor-profile/';
+  static const String registerEndpoint = 'auth/register/';
+  static const String loginEndpoint = 'auth/login/';
+  static const String tokenRefreshEndpoint = 'auth/token/refresh/';
+  static const String deviceTokenEndpoint = 'auth/device-token/';
+  static const String donorProfileEndpoint = 'auth/donor-profile/';
+  static const String resetPasswordEndpoint = 'auth/reset-password/';
 
   /// Donor endpoints
-  static const String donorsEndpoint = '/donors/';
-  static const String donorDetailEndpoint = '/donors/';
+  static const String donorsEndpoint = 'donors/';
+  static const String donorDetailEndpoint = 'donors/';
 
   /// Blood request endpoints
-  static const String bloodRequestsEndpoint = '/blood-requests/';
-  static const String bloodRequestDetailEndpoint = '/blood-requests/';
+  static const String bloodRequestsEndpoint = 'blood-requests/';
+  static const String bloodRequestDetailEndpoint = 'blood-requests/';
 
   /// Blood stock endpoints
-  static const String bloodStockEndpoint = '/blood-stock/';
+  static const String bloodStockEndpoint = 'blood-stock/';
+
+  /// Notification endpoints
+  static const String notificationsEndpoint = 'notifications/';
+  static const String notificationsUnreadCountEndpoint =
+      'notifications/unread_count/';
+  static const String notificationsMarkAllReadEndpoint =
+      'notifications/mark_all_read/';
 
   /// Query parameters
   static const String pageParam = 'page';

@@ -62,6 +62,7 @@ dependencies:
   # Firebase
   firebase_core: ^2.24.0
   firebase_messaging: ^14.6.1
+  firebase_auth: ^4.16.0
 
   # Dependency Injection
   get_it: ^7.6.0
@@ -121,6 +122,8 @@ flutter:
   #   - images/a_dot_ham.jpeg
   assets:
     - Images/
+    - Images/lang/fr.json
+    - Images/lang/ar.json
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/assets-and-images/#resolution-aware
 

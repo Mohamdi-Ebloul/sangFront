@@ -107,6 +107,15 @@ class DonorProfileCreated extends DonorState {
   List<Object?> get props => [donor];
 }
 
+class DonorProfileLoaded extends DonorState {
+  final DonorModel donor;
+
+  const DonorProfileLoaded(this.donor);
+
+  @override
+  List<Object?> get props => [donor];
+}
+
 class DonorFailure extends DonorState {
   final String message;
 
@@ -207,6 +216,7 @@ class DonorCubit extends Cubit<DonorState> {
     try {
       final donor = await apiService.getCurrentDonorProfile();
       await _persistDonorProfile(donor);
+      emit(DonorProfileLoaded(donor));
     } on ApiException catch (e) {
       if (e.statusCode == 404) {
         await clearStoredDonorProfile();

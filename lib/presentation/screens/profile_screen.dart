@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+
+import '../../localization/app_localizations.dart';
 import '../../presentation/cubits/auth_cubit.dart';
 import '../../presentation/cubits/donor_cubit.dart';
+import '../../presentation/controllers/app_locale_controller.dart';
+import '../../utils/service_locator.dart';
+import '../widgets/app_bottom_navigation_bar.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -14,34 +19,64 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   static const _primaryRed = Color(0xFFCC1E1E);
   static const _backgroundBeige = Color(0xFFF5F0EB);
-  int _currentIndex = 3;
+  bool _isRefreshingProfile = false;
 
-  // Mock donation history
-  final List<Map<String, String>> _donations = [
-    {
-      'hospital': 'Hôpital Saint-Louis',
-      'location': 'Paris, France',
-      'date': '14 Oct.\n2023',
-      'volume': '450ML',
-    },
-    {
-      'hospital': 'Centre de Santé Marais',
-      'location': 'Paris, France',
-      'date': '22 Juin\n2023',
-      'volume': '450ML',
-    },
-    {
-      'hospital': 'Croix-Rouge Mobile',
-      'location': 'Lyon, France',
-      'date': '05 Mars\n2023',
-      'volume': '450ML',
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _refreshProfile();
+  }
+
+  Future<void> _refreshProfile() async {
+    setState(() {
+      _isRefreshingProfile = true;
+    });
+
+    await context.read<DonorCubit>().refreshCurrentDonorProfile();
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _isRefreshingProfile = false;
+    });
+  }
+
+  String _formatDate(String? date) {
+    if (date == null || date.isEmpty) {
+      return context.tr('common_not_provided');
+    }
+
+    final parts = date.split('-');
+    if (parts.length == 3) {
+      return '${parts[2]}/${parts[1]}/${parts[0]}';
+    }
+
+    return date;
+  }
 
   @override
   Widget build(BuildContext context) {
+    return BlocListener<DonorCubit, DonorState>(
+      listener: (context, state) {
+        if (state is DonorProfileLoaded) {
+          setState(() {});
+        }
+      },
+      child: _buildBody(context),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
     final donorProfile = context.read<DonorCubit>().getStoredDonorProfile();
-    final bloodType = donorProfile?.bloodType ?? 'O+';
+    final bloodType = donorProfile?.bloodType ?? '--';
+    final isEligible = donorProfile?.isEligible;
+    final lastDonationDate = _formatDate(donorProfile?.lastDonationDate);
+    final birthDate = _formatDate(
+      donorProfile?.dateNaissance ?? donorProfile?.user.dateNaissance,
+    );
+    final wilaya = donorProfile?.user.wilaya;
 
     return Scaffold(
       backgroundColor: _backgroundBeige,
@@ -56,8 +91,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final userName = state is AuthSuccess ? state.user.name : 'Utilisateur';
+            final userName = state is AuthSuccess
+              ? state.user.name
+              : context.tr('home_user_fallback');
           final userPhone = state is AuthSuccess ? state.user.phone : '+222';
+          final userWilaya = state is AuthSuccess ? state.user.wilaya : '';
+            final localeController = getIt<AppLocaleController>();
 
           return SafeArea(
             child: Column(
@@ -68,8 +107,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Vital Pulse',
+                      Text(
+                        context.tr('app_name'),
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
@@ -78,7 +117,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       Row(
                         children: [
-                          const Icon(Icons.notifications_none_outlined, size: 26),
+                           IconButton(
+                             icon: Icon(Icons.notifications_none_outlined, size: 26),
+                             onPressed: () {
+                               Navigator.pushNamed(context, '/notifications');
+                             },
+                           ),
+                            const SizedBox(width: 6),
+                           
                           const SizedBox(width: 10),
                           CircleAvatar(
                             radius: 18,
@@ -97,6 +143,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: Column(
                       children: [
                         const SizedBox(height: 12),
+
+                        if (_isRefreshingProfile)
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 16),
+                            child: LinearProgressIndicator(
+                              color: _primaryRed,
+                              backgroundColor: Colors.white,
+                            ),
+                          ),
 
                         // Avatar with red border
                         Stack(
@@ -151,6 +206,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           style: const TextStyle(
                               fontSize: 13, color: Colors.black45),
                         ),
+                        const SizedBox(height: 2),
+                        Text(
+                          wilaya?.isNotEmpty == true ? wilaya! : userWilaya,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Colors.black45,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
 
                         const SizedBox(height: 22),
 
@@ -169,8 +233,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
-                                      'BLOOD GROUP',
+                                    Text(
+                                      context.tr('profile_blood_group'),
                                       style: TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
@@ -188,10 +252,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       ),
                                     ),
                                     const SizedBox(height: 4),
-                                    const Text(
-                                      'Universal Donor',
-                                      style: TextStyle(
-                                          fontSize: 11, color: Colors.white70),
+                                    Text(
+                                      isEligible == null
+                                          ? context.tr('profile_donor_unavailable')
+                                          : isEligible
+                                              ? context.tr('profile_eligible_to_donate')
+                                              : context.tr('profile_temporarily_ineligible'),
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.white70,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -205,7 +275,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               flex: 4,
                               child: Column(
                                 children: [
-                                  // Lives saved
+                                  // Eligibility
                                   Container(
                                     padding: const EdgeInsets.all(14),
                                     decoration: BoxDecoration(
@@ -214,15 +284,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     ),
                                     child: Row(
                                       children: [
-                                        const Icon(Icons.favorite_border,
+                                        const Icon(Icons.verified_user_outlined,
                                             color: _primaryRed, size: 20),
                                         const SizedBox(width: 10),
-                                        Column(
+                                        Expanded(
+                                          child: Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
-                                          children: const [
+                                          children: [
                                             Text(
-                                              'LIVES SAVED',
+                                              context.tr('profile_status'),
                                               style: TextStyle(
                                                 fontSize: 9,
                                                 fontWeight: FontWeight.w700,
@@ -231,8 +302,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                               ),
                                             ),
                                             Text(
-                                              '12',
-                                              style: TextStyle(
+                                              isEligible == null
+                                                  ? context.tr('profile_check_needed')
+                                                  : isEligible
+                                                      ? context.tr('profile_eligible')
+                                                      : context.tr('profile_pending'),
+                                              style: const TextStyle(
                                                 fontSize: 20,
                                                 fontWeight: FontWeight.w800,
                                                 color: Colors.black87,
@@ -240,13 +315,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                             ),
                                           ],
                                         ),
+                                        ),
                                       ],
                                     ),
                                   ),
 
                                   const SizedBox(height: 12),
 
-                                  // Last gift
+                                  // Last donation
                                   Container(
                                     padding: const EdgeInsets.all(14),
                                     decoration: BoxDecoration(
@@ -261,9 +337,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
-                                          children: const [
+                                          children: [
                                             Text(
-                                              'LAST GIFT',
+                                              context.tr('profile_last_donation'),
                                               style: TextStyle(
                                                 fontSize: 9,
                                                 fontWeight: FontWeight.w700,
@@ -272,8 +348,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                               ),
                                             ),
                                             Text(
-                                              'Oct 14,\n2023',
-                                              style: TextStyle(
+                                              lastDonationDate,
+                                              style: const TextStyle(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w700,
                                                 color: Colors.black87,
@@ -293,37 +369,113 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                         const SizedBox(height: 28),
 
-                        // Donation history header
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text(
-                              'Historique des dons',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.black87,
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () {},
-                              child: const Text(
-                                'VOIR TOUT',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: _primaryRed,
-                                  letterSpacing: 0.5,
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            context.tr('profile_information'),
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.black87,
                                 ),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
 
                         const SizedBox(height: 10),
 
-                        // Donation history list
-                        ..._donations.map((d) => _DonationItem(donation: d)),
+                        _ProfileInfoCard(
+                          icon: Icons.phone_outlined,
+                          title: context.tr('profile_phone'),
+                          value: userPhone,
+                        ),
+                        _ProfileInfoCard(
+                          icon: Icons.location_on_outlined,
+                          title: context.tr('profile_wilaya'),
+                          value: wilaya?.isNotEmpty == true ? wilaya! : userWilaya,
+                        ),
+                        _ProfileInfoCard(
+                          icon: Icons.cake_outlined,
+                          title: context.tr('profile_birth_date'),
+                          value: birthDate,
+                        ),
+                        _ProfileInfoCard(
+                          icon: Icons.shield_outlined,
+                          title: context.tr('profile_restriction'),
+                          value: donorProfile?.restrictionReason.isNotEmpty == true
+                              ? donorProfile!.restrictionReason
+                              : context.tr('profile_no_active_restriction'),
+                          accentColor: donorProfile?.restrictionReason.isNotEmpty == true
+                              ? const Color(0xFFB71C1C)
+                              : const Color(0xFF2E7D32),
+                        ),
+
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                context.tr('profile_language_section'),
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                context.tr('profile_language_subtitle'),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _LanguageButton(
+                                      label: context.tr('common_french'),
+                                      selected: localeController.locale.languageCode == 'fr',
+                                      onTap: () => localeController.setLocale('fr'),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: _LanguageButton(
+                                      label: context.tr('common_arabic'),
+                                      selected: localeController.locale.languageCode == 'ar',
+                                      onTap: () => localeController.setLocale('ar'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        if (donorProfile == null)
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(top: 8),
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Text(
+                              context.tr('profile_backend_missing'),
+                              style: TextStyle(
+                                color: Colors.black54,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
 
                         const SizedBox(height: 24),
 
@@ -334,8 +486,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           child: ElevatedButton.icon(
                             onPressed: () => _showLogoutDialog(context),
                             icon: const Icon(Icons.logout, size: 18),
-                            label: const Text(
-                              'Se déconnecter',
+                            label: Text(
+                              context.tr('profile_logout'),
                               style: TextStyle(
                                   fontSize: 16, fontWeight: FontWeight.w600),
                             ),
@@ -356,7 +508,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
 
-                _buildBottomNav(),
+                const AppBottomNavigationBar(currentIndex: 4),
               ],
             ),
           );
@@ -370,88 +522,78 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Déconnexion'),
-        content: const Text('Voulez-vous vraiment vous déconnecter ?'),
+        title: Text(context.tr('profile_logout_title')),
+        content: Text(context.tr('profile_logout_message')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler'),
+            child: Text(context.tr('common_cancel')),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
-              Navigator.pushReplacementNamed(context, '/login');
+              context.read<AuthCubit>().logout();
+              Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
             },
-            child: const Text('Se déconnecter',
-                style: TextStyle(color: _primaryRed)),
+            child: Text(
+              context.tr('profile_logout'),
+              style: const TextStyle(color: _primaryRed),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildBottomNav() {
-    final items = [
-      {'icon': Icons.home_outlined, 'label': 'HOME', 'route': '/home'},
-      {'icon': Icons.water_drop_outlined, 'label': 'REQUESTS', 'route': '/create_request'},
-      {'icon': Icons.local_hospital_outlined, 'label': 'HOSPITALS', 'route': '/hospital_approx'},
-      {'icon': Icons.people_outline, 'label': 'DONORS', 'route': '/search_donors'},
-      {'icon': Icons.person_outline, 'label': 'PROFILE', 'route': null},
-    ];
+}
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFEEEEEE))),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: List.generate(items.length, (i) {
-          final isActive = i == _currentIndex;
-          return GestureDetector(
-            onTap: () {
-              final route = items[i]['route'] as String?;
-              if (route != null) Navigator.pushReplacementNamed(context, route);
-            },
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                isActive
-                    ? Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: const BoxDecoration(
-                          color: _primaryRed,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(items[i]['icon'] as IconData,
-                            color: Colors.white, size: 20),
-                      )
-                    : Icon(items[i]['icon'] as IconData,
-                        color: Colors.black38, size: 22),
-                const SizedBox(height: 4),
-                Text(
-                  items[i]['label'] as String,
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    color: isActive ? _primaryRed : Colors.black38,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }),
+class _LanguageButton extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _LanguageButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFCC1E1E) : const Color(0xFFF0EEEC),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: selected ? Colors.white : Colors.black87,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ),
     );
   }
 }
 
-class _DonationItem extends StatelessWidget {
-  final Map<String, String> donation;
+class _ProfileInfoCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String value;
+  final Color? accentColor;
 
-  const _DonationItem({required this.donation});
+  const _ProfileInfoCard({
+    required this.icon,
+    required this.title,
+    required this.value,
+    this.accentColor,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -471,8 +613,7 @@ class _DonationItem extends StatelessWidget {
               color: const Color(0xFFFFE4E4),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.water_drop_outlined,
-                color: Color(0xFFCC1E1E), size: 20),
+            child: Icon(icon, color: const Color(0xFFCC1E1E), size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -480,38 +621,25 @@ class _DonationItem extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  donation['hospital']!,
+                  title,
                   style: const TextStyle(
-                    fontSize: 14,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: Colors.black87,
+                    color: Colors.black45,
                   ),
                 ),
+                const SizedBox(height: 4),
                 Text(
-                  donation['location']!,
-                  style: const TextStyle(fontSize: 12, color: Colors.black45),
+                  value,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: accentColor ?? Colors.black87,
+                    height: 1.3,
+                  ),
                 ),
               ],
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                donation['date']!,
-                textAlign: TextAlign.right,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.black87,
-                  height: 1.3,
-                ),
-              ),
-              Text(
-                donation['volume']!,
-                style: const TextStyle(fontSize: 11, color: Colors.black38),
-              ),
-            ],
           ),
         ],
       ),

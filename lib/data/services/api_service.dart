@@ -5,6 +5,7 @@ import '../models/auth_response_model.dart';
 import '../models/blood_request_model.dart';
 import '../models/blood_stock_model.dart';
 import '../models/donor_model.dart';
+import '../models/notification_model.dart';
 import '../../utils/api_constants.dart';
 
 /// Exception thrown when API request fails
@@ -200,6 +201,35 @@ class ApiService {
       throw _handleDioException(e);
     } catch (e) {
       print('Exception during profile update: $e');
+      throw ApiException('Unknown error occurred: $e');
+    }
+  }
+
+  /// Get authenticated donor profile
+  /// GET /api/auth/donor-profile/
+  /// Reset password (after OTP verification)
+  /// POST /api/auth/reset-password/
+  Future<void> resetPassword({
+    required String phone,
+    required String newPassword,
+  }) async {
+    try {
+      final response = await _dio.post(
+        ApiConstants.resetPasswordEndpoint,
+        data: {
+          'phone': phone,
+          'new_password': newPassword,
+        },
+      );
+
+      if (response.statusCode! >= 200 && response.statusCode! < 300) {
+        return;
+      }
+
+      throw ApiException('Failed to reset password');
+    } on DioException catch (e) {
+      throw _handleDioException(e);
+    } catch (e) {
       throw ApiException('Unknown error occurred: $e');
     }
   }
@@ -407,6 +437,89 @@ class ApiService {
             .toList();
       } else {
         throw ApiException('Failed to fetch blood stock');
+      }
+    } on DioException catch (e) {
+      throw _handleDioException(e);
+    } catch (e) {
+      throw ApiException('Unknown error occurred: $e');
+    }
+  }
+
+  // ==================== NOTIFICATION ENDPOINTS ====================
+
+  /// Get all notifications for the current user
+  /// GET /api/notifications/
+  Future<List<NotificationModel>> getNotifications() async {
+    try {
+      final response = await _dio.get(ApiConstants.notificationsEndpoint);
+
+      if (response.statusCode! >= 200 && response.statusCode! < 300) {
+        final List<dynamic> data = response.data is List
+            ? response.data
+            : response.data['results'] ?? [];
+        return data
+            .map((json) => NotificationModel.fromJson(json))
+            .toList();
+      } else {
+        throw ApiException('Failed to fetch notifications');
+      }
+    } on DioException catch (e) {
+      throw _handleDioException(e);
+    } catch (e) {
+      throw ApiException('Unknown error occurred: $e');
+    }
+  }
+
+  /// Get count of unread notifications
+  /// GET /api/notifications/unread_count/
+  Future<int> getUnreadCount() async {
+    try {
+      final response = await _dio.get(
+        ApiConstants.notificationsUnreadCountEndpoint,
+      );
+
+      if (response.statusCode! >= 200 && response.statusCode! < 300) {
+        return response.data['unread_count'] as int? ?? 0;
+      } else {
+        throw ApiException('Failed to fetch unread count');
+      }
+    } on DioException catch (e) {
+      throw _handleDioException(e);
+    } catch (e) {
+      throw ApiException('Unknown error occurred: $e');
+    }
+  }
+
+  /// Mark notification as read
+  /// POST /api/notifications/{id}/mark_as_read/
+  Future<NotificationModel> markNotificationAsRead(int notificationId) async {
+    try {
+      final response = await _dio.post(
+        '${ApiConstants.notificationsEndpoint}$notificationId/mark_as_read/',
+      );
+
+      if (response.statusCode! >= 200 && response.statusCode! < 300) {
+        return NotificationModel.fromJson(response.data);
+      } else {
+        throw ApiException('Failed to mark notification as read');
+      }
+    } on DioException catch (e) {
+      throw _handleDioException(e);
+    } catch (e) {
+      throw ApiException('Unknown error occurred: $e');
+    }
+  }
+
+  /// Mark all notifications as read
+  /// POST /api/notifications/mark_all_read/
+  Future<void> markAllNotificationsAsRead() async {
+    try {
+      final response = await _dio.post(
+        ApiConstants.notificationsMarkAllReadEndpoint,
+      );
+
+      if (response.statusCode! < 200 || response.statusCode! >= 300) {
+        throw ApiException('Failed to mark all notifications as read');
       }
     } on DioException catch (e) {
       throw _handleDioException(e);

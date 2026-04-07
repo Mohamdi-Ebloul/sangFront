@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
+
+import '../../localization/app_localizations.dart';
 import '../../presentation/cubits/auth_cubit.dart';
 import '../../utils/api_constants.dart';
+import 'otp_verification_screen.dart';
 
 /// Register Screen
 class RegisterScreen extends StatefulWidget {
@@ -95,7 +98,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       body: BlocListener<AuthCubit, AuthState>(
         listener: (context, state) {
           if (state is AuthSuccess) {
-            Fluttertoast.showToast(msg: 'Inscription réussie !');
+            Fluttertoast.showToast(msg: context.tr('register_success'));
             Navigator.pushReplacementNamed(context, '/home');
           } else if (state is AuthFailure) {
             Fluttertoast.showToast(msg: state.message);
@@ -126,8 +129,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    const Text(
-                      'Vital Pulse',
+                    Text(
+                      context.tr('app_name'),
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
@@ -141,7 +144,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 // Title
                 RichText(
-                  text: const TextSpan(
+                  text: TextSpan(
                     style: TextStyle(
                       fontSize: 30,
                       fontWeight: FontWeight.w800,
@@ -149,20 +152,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       height: 1.2,
                     ),
                     children: [
-                      TextSpan(text: 'Prêt à '),
+                      TextSpan(text: context.tr('register_title_prefix')),
                       TextSpan(
-                        text: 'Sauver',
+                        text: context.tr('register_title_highlight'),
                         style: TextStyle(color: _primaryRed),
                       ),
-                      TextSpan(text: ' une Vie ?'),
+                      TextSpan(text: context.tr('register_title_suffix')),
                     ],
                   ),
                 ),
 
                 const SizedBox(height: 8),
 
-                const Text(
-                  'Rejoignez notre communauté de donneurs.',
+                Text(
+                  context.tr('register_subtitle'),
                   style: TextStyle(fontSize: 14, color: Colors.black54),
                 ),
 
@@ -186,12 +189,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // NOM COMPLET
-                      _sectionLabel('NOM COMPLET'),
+                      _sectionLabel(context.tr('register_full_name')),
                       const SizedBox(height: 6),
                       TextFormField(
                         controller: _nameController,
                         decoration: _fieldDecoration(
-                          label: 'NOM COMPLET',
+                          label: context.tr('register_full_name'),
                           hint: 'Jean Dupont',
                           icon: Icons.person_outline,
                         ),
@@ -200,14 +203,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       const SizedBox(height: 16),
 
                       // TELEPHONE
-                      _sectionLabel('TELEPHONE'),
+                      _sectionLabel(context.tr('login_phone')),
                       const SizedBox(height: 6),
                       IntlPhoneField(
                         controller: _phoneController,
                         initialCountryCode: 'MR',
                         disableLengthCheck: true,
                         keyboardType: TextInputType.phone,
-                        invalidNumberMessage: 'Numero invalide',
+                        invalidNumberMessage: context.tr('login_invalid_phone'),
                         onCountryChanged: (country) {
                           _selectedDialCode = country.dialCode.startsWith('+')
                               ? country.dialCode
@@ -218,22 +221,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               phone.completeNumber.replaceAll(' ', '');
                         },
                         decoration: _fieldDecoration(
-                          label: 'TELEPHONE',
-                          hint: 'Ex: 0612345678',
+                          label: context.tr('login_phone'),
+                          hint: context.tr('login_phone_hint'),
                           icon: Icons.phone_outlined,
                         ),
                       ),
 
                       const SizedBox(height: 16),
                       // DATE DE NAISSANCE
-                      _sectionLabel('DATE DE NAISSANCE'),
+                      _sectionLabel(context.tr('register_birth_date')),
                       const SizedBox(height: 6),
                       TextFormField(
                         controller: _dateNaissanceController,
                         readOnly: true,
                         onTap: _pickDateNaissance,
                         decoration: _fieldDecoration(
-                          label: 'DATE DE NAISSANCE',
+                          label: context.tr('register_birth_date'),
                           hint: 'YYYY-MM-DD',
                           icon: Icons.calendar_today_outlined,
                         ),
@@ -241,12 +244,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       const SizedBox(height: 16),
 
                       // WILAYA
-                      _sectionLabel('WILAYA'),
+                      _sectionLabel(context.tr('register_wilaya')),
                       const SizedBox(height: 6),
                       DropdownButtonFormField<String>(
                         value: _selectedWilaya,
-                        hint: const Text(
-                          'Sélectionnez votre wilaya',
+                        hint: Text(
+                          context.tr('register_select_wilaya'),
                           style: TextStyle(color: Colors.black38, fontSize: 14),
                         ),
                         icon: const Icon(Icons.keyboard_arrow_down_rounded,
@@ -280,12 +283,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
 
                       // GROUPE SANGUIN
-                      _sectionLabel('GROUPE SANGUIN'),
+                      _sectionLabel(context.tr('register_blood_group')),
                       const SizedBox(height: 6),
                       DropdownButtonFormField<String>(
                         value: _selectedBloodType,
-                        hint: const Text(
-                          'Sélectionnez votre groupe',
+                        hint: Text(
+                          context.tr('register_select_blood_group'),
                           style: TextStyle(color: Colors.black38, fontSize: 14),
                         ),
                         icon: const Icon(Icons.keyboard_arrow_down_rounded,
@@ -327,7 +330,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _sectionLabel('MOT DE PASSE'),
+                                _sectionLabel(context.tr('register_password')),
                                 const SizedBox(height: 6),
                                 TextFormField(
                                   controller: _passwordController,
@@ -377,7 +380,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _sectionLabel('CONFIRMATION'),
+                                _sectionLabel(context.tr('register_confirmation')),
                                 const SizedBox(height: 6),
                                 TextFormField(
                                   controller: _confirmPasswordController,
@@ -434,19 +437,30 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             child: ElevatedButton(
                               onPressed: isLoading
                                   ? null
-                                  : () {
+                                  : () async {
                                       if (_validateForm()) {
-                                      final fullPhone = _buildFullPhoneNumber();
-                                        context.read<AuthCubit>().register(
-                                              name: _nameController.text,
-                                          phone: fullPhone,
-                                              dateNaissance:
-                                                  _dateNaissanceController.text,
-                                              wilaya: _selectedWilaya ?? '',
-                                              password:
-                                                  _passwordController.text,
-                                              bloodType: _selectedBloodType,
-                                            );
+                                        final fullPhone = _buildFullPhoneNumber();
+                                        // Navigate to OTP screen for phone verification
+                                        final verified = await Navigator.push<bool>(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => OtpVerificationScreen(
+                                              phoneNumber: fullPhone,
+                                            ),
+                                          ),
+                                        );
+                                        if (verified == true && mounted) {
+                                          context.read<AuthCubit>().register(
+                                                name: _nameController.text,
+                                                phone: fullPhone,
+                                                dateNaissance:
+                                                    _dateNaissanceController.text,
+                                                wilaya: _selectedWilaya ?? '',
+                                                password:
+                                                    _passwordController.text,
+                                                bloodType: _selectedBloodType,
+                                              );
+                                        }
                                       }
                                     },
                               style: ElevatedButton.styleFrom(
@@ -466,12 +480,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                         color: Colors.white,
                                       ),
                                     )
-                                  : const Row(
+                                  : Row(
                                       mainAxisAlignment:
                                           MainAxisAlignment.center,
                                       children: [
                                         Text(
-                                          "S'inscrire",
+                                          context.tr('register_action'),
                                           style: TextStyle(
                                             fontSize: 16,
                                             fontWeight: FontWeight.w600,
@@ -496,14 +510,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text(
-                        'Vous avez déjà un compte ?  ',
+                      Text(
+                        '${context.tr('register_have_account')}  ',
                         style: TextStyle(color: Colors.black54, fontSize: 14),
                       ),
                       GestureDetector(
                         onTap: () => Navigator.pop(context),
-                        child: const Text(
-                          'Connectez-vous',
+                        child: Text(
+                          context.tr('register_login'),
                           style: TextStyle(
                             color: _primaryRed,
                             fontSize: 14,

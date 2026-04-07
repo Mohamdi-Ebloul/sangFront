@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../data/models/blood_stock_model.dart';
+import '../../localization/app_localizations.dart';
 import '../../presentation/cubits/auth_cubit.dart';
+import '../../presentation/cubits/blood_request_cubit.dart';
+import '../../presentation/cubits/blood_stock_cubit.dart';
+import '../widgets/app_bottom_navigation_bar.dart';
 
 /// Home Screen
 class HomeScreen extends StatefulWidget {
@@ -11,10 +17,26 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _currentIndex = 0;
-
   static const _primaryRed = Color(0xFFCC1E1E);
   static const _backgroundBeige = Color(0xFFF5F0EB);
+
+  static const List<String> _bloodOrder = [
+    'A+',
+    'A-',
+    'B+',
+    'B-',
+    'AB+',
+    'AB-',
+    'O+',
+    'O-',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<BloodRequestCubit>().fetchBloodRequests();
+    context.read<BloodStockCubit>().fetchBloodStock();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,8 +49,6 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 16),
-
-              // Top bar
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -43,8 +63,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Bonjour,',
+                          Text(
+                            context.tr('home_greeting'),
                             style: TextStyle(
                               fontSize: 13,
                               color: Colors.black54,
@@ -54,7 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             builder: (context, state) {
                               final userName = state is AuthSuccess
                                   ? state.user.name
-                                  : 'Utilisateur';
+                                  : context.tr('home_user_fallback');
 
                               return Text(
                                 userName,
@@ -71,80 +91,28 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                   IconButton(
-                    icon: const Icon(Icons.notifications_none_outlined,
-                        color: Colors.black87, size: 26),
+                    icon: const Icon(
+                      Icons.notifications_none_outlined,
+                      color: Colors.black87,
+                      size: 26,
+                    ),
                     onPressed: () {
                       Navigator.pushNamed(context, '/notifications');
                     },
                   ),
                 ],
               ),
-
               const SizedBox(height: 20),
-
-              // Impact card
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      '3 Vies Sauvées',
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.black87,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Votre impact ce mois-ci',
-                      style: TextStyle(fontSize: 13, color: Colors.black45),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: 0.75,
-                              minHeight: 6,
-                              backgroundColor: Colors.grey[200],
-                              valueColor: const AlwaysStoppedAnimation<Color>(
-                                  _primaryRed),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        const Text(
-                          '75%',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.black54,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
+              _buildImpactCard(),
               const SizedBox(height: 16),
-
-              // SOS - Demander du sang
               GestureDetector(
                 onTap: () => Navigator.pushNamed(context, '/create_request'),
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 22, vertical: 20),
+                    horizontal: 22,
+                    vertical: 20,
+                  ),
                   decoration: BoxDecoration(
                     color: _primaryRed,
                     borderRadius: BorderRadius.circular(20),
@@ -154,9 +122,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
+                        children: [
                           Text(
-                            'URGENT',
+                            context.tr('home_urgent'),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -166,7 +134,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           SizedBox(height: 4),
                           Text(
-                            'Demander du sang',
+                            context.tr('home_request_blood'),
                             style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w700,
@@ -177,7 +145,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.white.withOpacity(0.2),
                           borderRadius: BorderRadius.circular(8),
@@ -196,43 +166,34 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-
               const SizedBox(height: 16),
-
-              // Action cards row
               Row(
                 children: [
                   Expanded(
                     child: _ActionCard(
                       icon: Icons.favorite_border,
-                      label: 'Donner du sang',
-                        onTap: () =>
-                            Navigator.pushNamed(context, '/create_request'),
-                     
+                        label: context.tr('home_donate_blood'),
+                      onTap: () =>
+                          Navigator.pushNamed(context, '/create_request'),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: _ActionCard(
                       icon: Icons.add_box_outlined,
-                      label: 'Trouver un hôpital',
-                     
-                       onTap: () =>
+                        label: context.tr('home_find_hospital'),
+                      onTap: () =>
                           Navigator.pushNamed(context, '/hospital_approx'),
-                      
                     ),
                   ),
                 ],
               ),
-
               const SizedBox(height: 24),
-
-              // Disponibilité section
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: const [
+                children: [
                   Text(
-                    'Disponibilité',
+                    context.tr('home_availability'),
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
@@ -240,7 +201,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   Text(
-                    'PARIS, FR',
+                    context.tr('home_country'),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -250,122 +211,148 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
-
               const SizedBox(height: 14),
-
-              // Blood type grid
-              GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 1.4,
-                children: const [
-                  _BloodCard(
-                    type: 'A+',
-                    units: '12 Unités',
-                    status: 'STOCK OPTIMAL',
-                    dotColor: Color(0xFF4CAF50),
-                  ),
-                  _BloodCard(
-                    type: 'B+',
-                    units: '05 Unités',
-                    status: 'STOCK FAIBLE',
-                    dotColor: Color(0xFFFF9800),
-                  ),
-                  _BloodCard(
-                    type: 'O–',
-                    units: '02 Unités',
-                    status: 'CRITIQUE',
-                    dotColor: Color(0xFFCC1E1E),
-                  ),
-                  _BloodCard(
-                    type: 'AB+',
-                    units: '08 Unités',
-                    status: 'STOCK OPTIMAL',
-                    dotColor: Color(0xFF4CAF50),
-                  ),
-                ],
-              ),
-
+              _buildBloodStockGrid(),
               const SizedBox(height: 24),
             ],
           ),
         ),
       ),
+      bottomNavigationBar: const AppBottomNavigationBar(currentIndex: 0),
+    );
+  }
 
-      // Bottom navigation bar
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: Color(0xFFEEEEEE))),
-        ),
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          onTap: (index) {
-            setState(() => _currentIndex = index);
-            switch (index) {
-              case 1:
-                Navigator.pushNamed(context, '/create_request');
-                break;
-              case 2:
-                Navigator.pushNamed(context, '/search_donors');
-                break;
-              case 3:
-                Navigator.pushNamed(context, '/hospital_approx');
-                break;
-              case 4:
-                Navigator.pushNamed(context, '/profile');
-                break;
-            }
-          },
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: Colors.white,
-          selectedItemColor: _primaryRed,
-          unselectedItemColor: Colors.black38,
-          selectedLabelStyle: const TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.5,
+  Widget _buildImpactCard() {
+    return BlocBuilder<BloodRequestCubit, BloodRequestState>(
+      builder: (context, state) {
+        int completed = 0;
+        int pending = 0;
+
+        if (state is BloodRequestsLoaded) {
+          completed = state.requests.where((r) => r.status == 'completed').length;
+          pending = state.requests.where((r) => r.status == 'pending').length;
+        }
+
+        final total = completed + pending;
+        final ratio = total == 0 ? 0.0 : (completed / total).clamp(0.0, 1.0);
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
           ),
-          unselectedLabelStyle: const TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
-          ),
-          elevation: 0,
-          items: [
-            BottomNavigationBarItem(
-              icon: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: const BoxDecoration(
-                  color: _primaryRed,
-                  shape: BoxShape.circle,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '$completed ${context.tr('home_donations_completed')}',
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.black87,
                 ),
-                child: const Icon(Icons.home, color: Colors.white, size: 20),
               ),
-              label: 'HOME',
+              const SizedBox(height: 4),
+              Text(
+                '$pending ${context.tr('home_pending_requests')}',
+                style: const TextStyle(fontSize: 13, color: Colors.black45),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: ratio,
+                        minHeight: 6,
+                        backgroundColor: Colors.grey[200],
+                        valueColor:
+                            const AlwaysStoppedAnimation<Color>(_primaryRed),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    '${(ratio * 100).round()}%',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.black54,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildBloodStockGrid() {
+    return BlocBuilder<BloodStockCubit, BloodStockState>(
+      builder: (context, state) {
+        if (state is BloodStockLoading || state is BloodStockInitial) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 20),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        if (state is BloodStockFailure) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            child: Text(
+              state.message,
+              style: const TextStyle(color: Colors.black45),
             ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.water_drop_outlined),
-              label: 'REQUESTS',
-            ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.people_outline),
-              label: 'DONORS',
-            ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.local_hospital_outlined),
-              label: 'HOSPITALS',
-            ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              label: 'PROFILE',
-            ),
-          ],
-        ),
-      ),
+          );
+        }
+
+        final stocks = state is BloodStockLoaded
+            ? state.stocks
+            : const <BloodStockModel>[];
+
+        final stockByType = <String, BloodStockModel>{
+          for (final stock in stocks) stock.bloodType: stock,
+        };
+
+        return GridView.count(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisCount: 2,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: 1.4,
+          children: _bloodOrder.map((bloodType) {
+            final stock = stockByType[bloodType];
+            final quantity = stock?.quantity ?? 0;
+
+            final String status;
+            final Color dotColor;
+            if (quantity <= 2) {
+              status = context.tr('home_critical');
+              dotColor = _primaryRed;
+            } else if (quantity <= 6) {
+              status = context.tr('home_low_stock');
+              dotColor = const Color(0xFFFF9800);
+            } else {
+              status = context.tr('home_optimal_stock');
+              dotColor = const Color(0xFF4CAF50);
+            }
+
+            return _BloodCard(
+              type: bloodType,
+              units: '$quantity ${context.tr('home_units')}',
+              status: status,
+              dotColor: dotColor,
+            );
+          }).toList(),
+        );
+      },
     );
   }
 }

@@ -1,8 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 import '../../data/services/firebase_messaging_service.dart';
+import '../../data/models/notification_model.dart';
+import '../../data/services/api_service.dart';
 
-/// Events for NotificationCubit
+// ---------------------------------------------------------------------------
+// Events
+// ---------------------------------------------------------------------------
+
 abstract class NotificationEvent extends Equatable {
   const NotificationEvent();
 
@@ -10,42 +16,37 @@ abstract class NotificationEvent extends Equatable {
   List<Object?> get props => [];
 }
 
-class InitializeNotificationsEvent extends NotificationEvent {
-  const InitializeNotificationsEvent();
+class FetchNotificationsEvent extends NotificationEvent {
+  const FetchNotificationsEvent();
 }
 
-class ReceiveNotificationEvent extends NotificationEvent {
-  final NotificationData notification;
+class RefreshNotificationsEvent extends NotificationEvent {
+  const RefreshNotificationsEvent();
+}
 
-  const ReceiveNotificationEvent(this.notification);
-
+class MarkAsReadEvent extends NotificationEvent {
+  final int notificationId;
+  const MarkAsReadEvent(this.notificationId);
   @override
-  List<Object?> get props => [notification];
+  List<Object?> get props => [notificationId];
+}
+
+class MarkAllAsReadEvent extends NotificationEvent {
+  const MarkAllAsReadEvent();
 }
 
 class ClearNotificationsEvent extends NotificationEvent {
   const ClearNotificationsEvent();
 }
 
-class SubscribeToBloodTypeEvent extends NotificationEvent {
-  final String bloodType;
-
-  const SubscribeToBloodTypeEvent(this.bloodType);
-
-  @override
-  List<Object?> get props => [bloodType];
+class InitializeNotificationsEvent extends NotificationEvent {
+  const InitializeNotificationsEvent();
 }
 
-class SubscribeToWilayaEvent extends NotificationEvent {
-  final String wilaya;
+// ---------------------------------------------------------------------------
+// States
+// ---------------------------------------------------------------------------
 
-  const SubscribeToWilayaEvent(this.wilaya);
-
-  @override
-  List<Object?> get props => [wilaya];
-}
-
-/// States for NotificationCubit
 abstract class NotificationState extends Equatable {
   const NotificationState();
 
@@ -57,142 +58,233 @@ class NotificationInitial extends NotificationState {
   const NotificationInitial();
 }
 
-class NotificationInitialized extends NotificationState {
-  final String fcmToken;
-
-  const NotificationInitialized(this.fcmToken);
-
-  @override
-  List<Object?> get props => [fcmToken];
+class NotificationLoading extends NotificationState {
+  const NotificationLoading();
 }
 
-class NotificationReceived extends NotificationState {
-  final NotificationData notification;
-  final List<NotificationData> allNotifications;
+class NotificationsLoaded extends NotificationState {
+  final List<NotificationModel> notifications;
+  final int unreadCount;
 
-  const NotificationReceived(
-    this.notification, {
-    this.allNotifications = const [],
+  const NotificationsLoaded({
+    required this.notifications,
+    required this.unreadCount,
   });
 
   @override
-  List<Object?> get props => [notification, allNotifications];
+  List<Object?> get props => [notifications, unreadCount];
 }
 
-class NotificationCleared extends NotificationState {
-  const NotificationCleared();
-}
+class NotificationUpdated extends NotificationState {
+  final List<NotificationModel> notifications;
+  final int unreadCount;
 
-class NotificationSubscribed extends NotificationState {
-  final String topic;
-
-  const NotificationSubscribed(this.topic);
+  const NotificationUpdated({
+    required this.notifications,
+    required this.unreadCount,
+  });
 
   @override
-  List<Object?> get props => [topic];
+  List<Object?> get props => [notifications, unreadCount];
 }
 
 class NotificationFailure extends NotificationState {
   final String message;
-
   const NotificationFailure(this.message);
 
   @override
   List<Object?> get props => [message];
 }
 
-/// Cubit for managing notifications
+// ---------------------------------------------------------------------------
+// Cubit
+// ---------------------------------------------------------------------------
+
 class NotificationCubit extends Cubit<NotificationState> {
   final FirebaseMessagingService firebaseMessagingService;
-  final List<NotificationData> _notifications = [];
+  final ApiService apiService;
 
-  NotificationCubit({required this.firebaseMessagingService})
-      : super(const NotificationInitial());
+  List<NotificationModel> _notifications = [];
+  int _unreadCount = 0;
+  bool _isInitialized = false;
 
-  /// Initialize Firebase Messaging
+  NotificationCubit({
+    required this.firebaseMessagingService,
+    required this.apiService,
+  }) : super(const NotificationInitial());
+
+  // ── Initialize ──────────────────────────────────────────────────────────
+
   Future<void> initializeNotifications() async {
+    if (_isInitialized) {
+      await refreshNotifications();
+      return;
+    }
+
+    emit(const NotificationLoading());
+    debugPrint('[NotificationCubit] initializeNotifications: début');
+
+    // 1. Firebase en arrière-plan (ne bloque pas le chargement)
+    firebaseMessagingService.initialize().then((_) {
+      firebaseMessagingService.setOnMessageCallback(_onFirebaseMessage);
+      firebaseMessagingService.setOnMessageOpenedAppCallback(_onFirebaseMessage);
+      debugPrint('[NotificationCubit] Firebase Messaging initialisé');
+    }).catchError((e) {
+      debugPrint('[NotificationCubit] Erreur Firebase init: $e');
+    });
+
     try {
-      await firebaseMessagingService.initialize();
+      // 2. Charger les notifications depuis le backend
+      debugPrint('[NotificationCubit] Chargement des notifications API...');
+      _notifications = await apiService.getNotifications();
+      _unreadCount = _notifications.where((n) => !n.isRead).length;
+      debugPrint('[NotificationCubit] ${_notifications.length} notifications chargées');
 
-      // Set callbacks
-      firebaseMessagingService.setOnMessageCallback(_onMessage);
-      firebaseMessagingService.setOnMessageOpenedAppCallback(_onMessageOpenedApp);
+      _isInitialized = true;
 
-      // Get FCM token
-      final token = await firebaseMessagingService.getToken();
-
-      if (token != null) {
-        emit(NotificationInitialized(token));
-      } else {
-        emit(const NotificationFailure('Failed to get FCM token'));
-      }
+      emit(NotificationsLoaded(
+        notifications: List.unmodifiable(_notifications),
+        unreadCount: _unreadCount,
+      ));
     } catch (e) {
-      emit(NotificationFailure('Failed to initialize notifications: $e'));
+      debugPrint('[NotificationCubit] Erreur chargement: $e');
+      emit(NotificationFailure('Échec du chargement des notifications: $e'));
     }
   }
 
-  /// Handle foreground notification
-  void _onMessage(NotificationData notification) {
-    _notifications.insert(0, notification);
-    emit(NotificationReceived(
-      notification,
-      allNotifications: List.from(_notifications),
+  // ── Fetch ────────────────────────────────────────────────────────────────
+
+  Future<void> fetchNotifications() async {
+    emit(const NotificationLoading());
+
+    try {
+      _notifications = await apiService.getNotifications();
+      _unreadCount = _notifications.where((n) => !n.isRead).length;
+
+      emit(NotificationsLoaded(
+        notifications: List.unmodifiable(_notifications),
+        unreadCount: _unreadCount,
+      ));
+    } catch (e) {
+      emit(NotificationFailure('Échec du chargement des notifications: $e'));
+    }
+  }
+
+  // ── Refresh ──────────────────────────────────────────────────────────────
+
+  Future<void> refreshNotifications() async {
+    try {
+      _notifications = await apiService.getNotifications();
+      _unreadCount = _notifications.where((n) => !n.isRead).length;
+
+      emit(NotificationUpdated(
+        notifications: List.unmodifiable(_notifications),
+        unreadCount: _unreadCount,
+      ));
+    } catch (e) {
+      emit(NotificationFailure('Échec du rafraîchissement: $e'));
+    }
+  }
+
+  // ── Mark as read ─────────────────────────────────────────────────────────
+
+  Future<void> markAsRead(int notificationId) async {
+    final index = _notifications.indexWhere((n) => n.id == notificationId);
+    if (index == -1) return;
+    if (_notifications[index].isRead) return;
+
+    try {
+      // Appel backend
+      await apiService.markNotificationAsRead(notificationId);
+    } catch (_) {
+      // On met quand même à jour localement en cas d'erreur réseau
+    }
+
+    // Mise à jour locale
+    final notification = _notifications[index];
+    _notifications[index] = NotificationModel(
+      id: notification.id,
+      title: notification.title,
+      message: notification.message,
+      notificationType: notification.notificationType,
+      isRead: true,
+      createdAt: notification.createdAt,
+      relatedBloodRequestId: notification.relatedBloodRequestId,
+    );
+
+    if (_unreadCount > 0) {
+      _unreadCount--;
+    }
+
+    emit(NotificationUpdated(
+      notifications: List.unmodifiable(_notifications),
+      unreadCount: _unreadCount,
     ));
   }
 
-  /// Handle notification opened app
-  void _onMessageOpenedApp(NotificationData notification) {
-    _notifications.insert(0, notification);
-    emit(NotificationReceived(
-      notification,
-      allNotifications: List.from(_notifications),
+  // ── Mark all as read ─────────────────────────────────────────────────────
+
+  Future<void> markAllAsRead() async {
+    try {
+      // Appel backend
+      await apiService.markAllNotificationsAsRead();
+    } catch (_) {
+      // On met quand même à jour localement en cas d'erreur réseau
+    }
+
+    // Mise à jour locale
+    _notifications = _notifications
+        .map((n) => NotificationModel(
+              id: n.id,
+              title: n.title,
+              message: n.message,
+              notificationType: n.notificationType,
+              isRead: true,
+              createdAt: n.createdAt,
+              relatedBloodRequestId: n.relatedBloodRequestId,
+            ))
+        .toList();
+    _unreadCount = 0;
+
+    emit(NotificationUpdated(
+      notifications: List.unmodifiable(_notifications),
+      unreadCount: _unreadCount,
     ));
   }
 
-  /// Get all notifications
-  List<NotificationData> getNotifications() => List.from(_notifications);
+  // ── Clear ────────────────────────────────────────────────────────────────
 
-  /// Clear all notifications
-  void clearNotifications() {
+  Future<void> clearNotifications() async {
     _notifications.clear();
-    emit(const NotificationCleared());
+    _unreadCount = 0;
+    emit(const NotificationsLoaded(
+      notifications: [],
+      unreadCount: 0,
+    ));
   }
 
-  /// Subscribe to blood type notifications
-  Future<void> subscribeToBloodType(String bloodType) async {
-    try {
-      await firebaseMessagingService.subscribeToBloodType(bloodType);
-      emit(NotificationSubscribed('blood_type_$bloodType'));
-    } catch (e) {
-      emit(NotificationFailure('Failed to subscribe: $e'));
-    }
+  // ── Firebase message handler ─────────────────────────────────────────────
+
+  void _onFirebaseMessage(NotificationData data) {
+    final notification = NotificationModel(
+      id: DateTime.now().millisecondsSinceEpoch,
+      title: data.title,
+      message: data.body,
+      notificationType: data.data['type'] as String? ?? 'general',
+      isRead: false,
+      createdAt: DateTime.now(),
+    );
+
+    _notifications.insert(0, notification);
+    _unreadCount++;
+
+    emit(NotificationUpdated(
+      notifications: List.unmodifiable(_notifications),
+      unreadCount: _unreadCount,
+    ));
   }
 
-  /// Subscribe to wilaya notifications
-  Future<void> subscribeToWilaya(String wilaya) async {
-    try {
-      await firebaseMessagingService.subscribeToWilaya(wilaya);
-      emit(NotificationSubscribed('wilaya_$wilaya'));
-    } catch (e) {
-      emit(NotificationFailure('Failed to subscribe: $e'));
-    }
-  }
+  // ── Helpers ──────────────────────────────────────────────────────────────
 
-  /// Unsubscribe from blood type notifications
-  Future<void> unsubscribeFromBloodType(String bloodType) async {
-    try {
-      await firebaseMessagingService.unsubscribeFromBloodType(bloodType);
-    } catch (e) {
-      emit(NotificationFailure('Failed to unsubscribe: $e'));
-    }
-  }
-
-  /// Unsubscribe from wilaya notifications
-  Future<void> unsubscribeFromWilaya(String wilaya) async {
-    try {
-      await firebaseMessagingService.unsubscribeFromWilaya(wilaya);
-    } catch (e) {
-      emit(NotificationFailure('Failed to unsubscribe: $e'));
-    }
-  }
+  List<NotificationModel> getNotifications() => List.from(_notifications);
 }

@@ -1,8 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../presentation/cubits/donor_cubit.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-/// Search Donors / Find Hospital Screen
+import '../../data/models/blood_request_model.dart';
+import '../../localization/app_localizations.dart';
+import '../../presentation/cubits/blood_request_cubit.dart';
+import '../widgets/app_bottom_navigation_bar.dart';
+
 class HospitalApproxScreen extends StatefulWidget {
   const HospitalApproxScreen({super.key});
 
@@ -12,46 +19,90 @@ class HospitalApproxScreen extends StatefulWidget {
 
 class _HospitalApproxScreenState extends State<HospitalApproxScreen> {
   final _searchController = TextEditingController();
-  int _currentIndex = 3; // Assuming this is the "Hospitals" tab in the bottom nav
+  final Completer<GoogleMapController> _mapController =
+      Completer<GoogleMapController>();
+
+  MapType _mapType = MapType.normal;
 
   static const _primaryRed = Color(0xFFCC1E1E);
   static const _backgroundBeige = Color(0xFFF5F0EB);
 
-  // Mock hospital data
-  final List<Map<String, dynamic>> _hospitals = [
-    {
-      'name': 'Hôpital St-Louis',
-      'address': '1 Avenue Claude Vellefaux, 75010 Paris',
-      'distance': '1.2 km',
-      'status': 'OUVERT 24/7',
-      'statusOpen': true,
-      'bloodTypes': ['A+', 'B-', '+3'],
-      'urgent': null,
-    },
-    {
-      'name': 'Centre de Santé Richelieu',
-      'address': '17 Rue de Richelieu, 75001 Paris',
-      'distance': '2.8 km',
-      'status': 'FERMÉ À 19:00',
-      'statusOpen': false,
-      'bloodTypes': [],
-      'urgent': 'URGENCE SANG O– RARE',
-    },
-    {
-      'name': 'Hôpital de la Pitié–Salpêtrière',
-      'address': '47 Boulevard de l\'Hôpital, 75013 Paris',
-      'distance': '4.5 km',
-      'status': 'OUVERT 24/7',
-      'statusOpen': true,
-      'bloodTypes': ['AB+', '+12'],
-      'urgent': null,
-    },
+  static const CameraPosition _mauritaniaCamera = CameraPosition(
+    target: LatLng(18.0735, -15.9582),
+    zoom: 5.7,
+  );
+
+  static const List<_HospitalInfo> _hospitals = [
+    _HospitalInfo(
+      name: 'Centre Hospitalier National',
+      address: 'Ksar, Nouakchott',
+      wilaya: 'Nouakchott-Ouest',
+      lat: 18.0790,
+      lng: -15.9785,
+      isOpen24h: true,
+    ),
+    _HospitalInfo(
+      name: 'Hopital Cheikh Zayed',
+      address: 'Dar Naim, Nouakchott',
+      wilaya: 'Nouakchott-Nord',
+      lat: 18.1137,
+      lng: -15.9271,
+      isOpen24h: true,
+    ),
+    _HospitalInfo(
+      name: 'Hopital de l Amitie',
+      address: 'Tevragh Zeina, Nouakchott',
+      wilaya: 'Nouakchott-Ouest',
+      lat: 18.1016,
+      lng: -15.9601,
+      isOpen24h: true,
+    ),
+    _HospitalInfo(
+      name: 'Hopital Regional de Nouadhibou',
+      address: 'Nouadhibou',
+      wilaya: 'Dakhlet Nouadhibou',
+      lat: 20.9330,
+      lng: -17.0347,
+      isOpen24h: true,
+    ),
+    _HospitalInfo(
+      name: 'Hopital Regional de Kiffa',
+      address: 'Kiffa',
+      wilaya: 'Assaba',
+      lat: 16.6208,
+      lng: -11.4062,
+      isOpen24h: true,
+    ),
+    _HospitalInfo(
+      name: 'Hopital Regional de Kaedi',
+      address: 'Kaedi',
+      wilaya: 'Gorgol',
+      lat: 16.0450,
+      lng: -13.1907,
+      isOpen24h: false,
+    ),
+    _HospitalInfo(
+      name: 'Hopital Regional d Atar',
+      address: 'Atar',
+      wilaya: 'Adrar',
+      lat: 20.5170,
+      lng: -13.0490,
+      isOpen24h: false,
+    ),
+    _HospitalInfo(
+      name: 'Hopital Regional de Rosso',
+      address: 'Rosso',
+      wilaya: 'Trarza',
+      lat: 16.5100,
+      lng: -15.8100,
+      isOpen24h: false,
+    ),
   ];
 
   @override
   void initState() {
     super.initState();
-    context.read<DonorCubit>().fetchDonors();
+    context.read<BloodRequestCubit>().fetchBloodRequests();
   }
 
   @override
@@ -67,7 +118,6 @@ class _HospitalApproxScreenState extends State<HospitalApproxScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Top bar
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
               child: Row(
@@ -78,11 +128,15 @@ class _HospitalApproxScreenState extends State<HospitalApproxScreen> {
                       CircleAvatar(
                         radius: 20,
                         backgroundColor: Colors.grey[800],
-                        child: const Icon(Icons.person, color: Colors.white, size: 20),
+                        child: const Icon(
+                          Icons.local_hospital,
+                          color: Colors.white,
+                          size: 20,
+                        ),
                       ),
                       const SizedBox(width: 10),
-                      const Text(
-                        'Vital Pulse',
+                      Text(
+                        context.tr('hospital_title'),
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
@@ -91,227 +145,283 @@ class _HospitalApproxScreenState extends State<HospitalApproxScreen> {
                       ),
                     ],
                   ),
-                  const Icon(Icons.notifications_none_outlined, size: 26),
+                  IconButton(
+                    icon: const Icon(Icons.refresh),
+                    onPressed: () {
+                      context.read<BloodRequestCubit>().fetchBloodRequests();
+                    },
+                  ),
                 ],
               ),
             ),
-
             Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Map placeholder
-                    Container(
-                      height: 220,
-                      width: double.infinity,
-                      margin: const EdgeInsets.symmetric(horizontal: 20),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF3D3D3D),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Stack(
-                        children: [
-                          // Map grid lines decoration
-                          ClipRRect(
+              child: BlocBuilder<BloodRequestCubit, BloodRequestState>(
+                builder: (context, state) {
+                  final requests = state is BloodRequestsLoaded
+                      ? state.requests
+                      : const <BloodRequestModel>[];
+
+                  final filteredHospitals = _filterHospitals();
+
+                  return SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          height: 250,
+                          margin: const EdgeInsets.symmetric(horizontal: 20),
+                          decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(20),
-                            child: CustomPaint(
-                              size: const Size(double.infinity, 220),
-                              painter: _MapPainter(),
-                            ),
                           ),
-                          // Center marker
-                          Center(
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: _primaryRed,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 3),
-                              ),
-                              child: const Icon(Icons.add, color: Colors.white, size: 16),
-                            ),
-                          ),
-                          // Top-right controls
-                          Positioned(
-                            top: 12,
-                            right: 12,
-                            child: Column(
-                              children: [
-                                _mapButton(Icons.my_location),
-                                const SizedBox(height: 8),
-                                _mapButton(Icons.layers_outlined),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Title
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
+                          clipBehavior: Clip.antiAlias,
+                          child: Stack(
                             children: [
-                              const Text(
-                                'Hôpitaux à\nproximité',
-                                style: TextStyle(
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.black87,
-                                  height: 1.2,
-                                ),
+                              GoogleMap(
+                                initialCameraPosition: _mauritaniaCamera,
+                                mapType: _mapType,
+                                myLocationButtonEnabled: false,
+                                zoomControlsEnabled: false,
+                                onMapCreated: (controller) {
+                                  if (!_mapController.isCompleted) {
+                                    _mapController.complete(controller);
+                                  }
+                                },
+                                markers: filteredHospitals
+                                    .map(
+                                      (h) => Marker(
+                                        markerId: MarkerId(h.name),
+                                        position: LatLng(h.lat, h.lng),
+                                        infoWindow: InfoWindow(
+                                          title: h.name,
+                                          snippet: h.wilaya,
+                                        ),
+                                      ),
+                                    )
+                                    .toSet(),
                               ),
-                              const SizedBox(width: 12),
-                              const Padding(
-                                padding: EdgeInsets.only(bottom: 4),
-                                child: Text(
-                                  '8 CENTRES\nTROUVÉS',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: _primaryRed,
-                                    letterSpacing: 0.5,
-                                    height: 1.4,
-                                  ),
+                              Positioned(
+                                top: 12,
+                                right: 12,
+                                child: Column(
+                                  children: [
+                                    _mapButton(
+                                      icon: Icons.layers_outlined,
+                                      onTap: () {
+                                        setState(() {
+                                          _mapType = _mapType == MapType.normal
+                                              ? MapType.hybrid
+                                              : MapType.normal;
+                                        });
+                                      },
+                                    ),
+                                    const SizedBox(height: 8),
+                                    _mapButton(
+                                      icon: Icons.public,
+                                      onTap: _moveToMauritania,
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
                           ),
-
-                          const SizedBox(height: 16),
-
-                          // Search bar
-                          Container(
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEDEAE6),
-                              borderRadius: BorderRadius.circular(30),
-                            ),
-                            child: TextField(
-                              controller: _searchController,
-                              decoration: const InputDecoration(
-                                hintText: 'Rechercher un centre...',
-                                hintStyle: TextStyle(color: Colors.black38, fontSize: 14),
-                                prefixIcon: Icon(Icons.search, color: Colors.black38, size: 20),
-                                border: InputBorder.none,
-                                contentPadding: EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        const SizedBox(height: 20),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  const Text(
+                                    'Hopitaux a\nproximite',
+                                    style: TextStyle(
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.black87,
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 4),
+                                    child: Text(
+                                      '${filteredHospitals.length} CENTRES\nTROUVES',
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: _primaryRed,
+                                        letterSpacing: 0.5,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
+                              const SizedBox(height: 16),
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEDEAE6),
+                                  borderRadius: BorderRadius.circular(30),
+                                ),
+                                child: TextField(
+                                  controller: _searchController,
+                                  onChanged: (_) => setState(() {}),
+                                  decoration: const InputDecoration(
+                                    hintText: 'Rechercher un centre...',
+                                    hintStyle: TextStyle(
+                                      color: Colors.black38,
+                                      fontSize: 14,
+                                    ),
+                                    prefixIcon: Icon(
+                                      Icons.search,
+                                      color: Colors.black38,
+                                      size: 20,
+                                    ),
+                                    border: InputBorder.none,
+                                    contentPadding:
+                                        EdgeInsets.symmetric(vertical: 14),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                              if (state is BloodRequestLoading)
+                                const Padding(
+                                  padding: EdgeInsets.only(bottom: 16),
+                                  child: LinearProgressIndicator(
+                                    color: _primaryRed,
+                                  ),
+                                ),
+                              ...filteredHospitals.map(
+                                (hospital) => _HospitalCard(
+                                  hospital: hospital,
+                                  requests: requests,
+                                  onNavigate: () => _openDirections(hospital),
+                                ),
+                              ),
+                              const SizedBox(height: 24),
+                            ],
                           ),
-
-                          const SizedBox(height: 20),
-
-                          // Hospital cards
-                          ..._hospitals.map((h) => _HospitalCard(hospital: h)),
-
-                          const SizedBox(height: 24),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
             ),
-
-            // Bottom nav
-            _buildBottomNav(),
+            const AppBottomNavigationBar(currentIndex: 3),
           ],
         ),
       ),
     );
   }
 
-  Widget _mapButton(IconData icon) {
-    return Container(
-      width: 36,
-      height: 36,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Icon(icon, size: 18, color: Colors.black54),
+  List<_HospitalInfo> _filterHospitals() {
+    final query = _searchController.text.trim().toLowerCase();
+    if (query.isEmpty) {
+      return _hospitals;
+    }
+
+    return _hospitals.where((hospital) {
+      return hospital.name.toLowerCase().contains(query) ||
+          hospital.wilaya.toLowerCase().contains(query) ||
+          hospital.address.toLowerCase().contains(query);
+    }).toList();
+  }
+
+  Future<void> _moveToMauritania() async {
+    final controller = await _mapController.future;
+    await controller.animateCamera(
+      CameraUpdate.newCameraPosition(_mauritaniaCamera),
     );
   }
 
-  Widget _buildBottomNav() {
-    final items = [
-      {'icon': Icons.home_outlined, 'label': 'HOME', 'route': '/home'},
-      {'icon': Icons.water_drop_outlined, 'label': 'REQUESTS', 'route': '/create_request'},
-      
-      {'icon': Icons.people_outline, 'label': 'DONORS', 'route': null},
+  Future<void> _openDirections(_HospitalInfo hospital) async {
+    final uri = Uri.parse(
+      'https://www.google.com/maps/dir/?api=1&destination=${hospital.lat},${hospital.lng}',
+    );
 
-      {'icon': Icons.local_hospital_outlined, 'label': 'HOSPITALS', 'route': '/hospital_approx'},
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossible d ouvrir Google Maps')),
+      );
+    }
+  }
 
-      {'icon': Icons.person_outline, 'label': 'PROFILE', 'route': '/profile'},
-    ];
-
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFEEEEEE))),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: List.generate(items.length, (i) {
-          final isActive = i == _currentIndex;
-          return GestureDetector(
-            onTap: () {
-              final route = items[i]['route'] as String?;
-              if (route != null) Navigator.pushReplacementNamed(context, route);
-            },
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                isActive
-                    ? Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: const BoxDecoration(
-                          color: _primaryRed,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(items[i]['icon'] as IconData,
-                            color: Colors.white, size: 20),
-                      )
-                    : Icon(items[i]['icon'] as IconData,
-                        color: Colors.black38, size: 22),
-                const SizedBox(height: 4),
-                Text(
-                  items[i]['label'] as String,
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    color: isActive ? _primaryRed : Colors.black38,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }),
+  Widget _mapButton({required IconData icon, required VoidCallback onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(icon, size: 18, color: Colors.black54),
       ),
     );
   }
+
+}
+
+class _HospitalInfo {
+  final String name;
+  final String address;
+  final String wilaya;
+  final double lat;
+  final double lng;
+  final bool isOpen24h;
+
+  const _HospitalInfo({
+    required this.name,
+    required this.address,
+    required this.wilaya,
+    required this.lat,
+    required this.lng,
+    required this.isOpen24h,
+  });
 }
 
 class _HospitalCard extends StatelessWidget {
-  final Map<String, dynamic> hospital;
+  final _HospitalInfo hospital;
+  final List<BloodRequestModel> requests;
+  final VoidCallback onNavigate;
+
   static const _primaryRed = Color(0xFFCC1E1E);
 
-  const _HospitalCard({required this.hospital});
+  const _HospitalCard({
+    required this.hospital,
+    required this.requests,
+    required this.onNavigate,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final isOpen = hospital['statusOpen'] as bool;
-    final bloodTypes = hospital['bloodTypes'] as List;
-    final urgent = hospital['urgent'] as String?;
+    final hospitalRequests = requests
+        .where(
+          (r) => _normalize(r.hospital).contains(_normalize(hospital.name)),
+        )
+        .toList();
+
+    final urgentCount = hospitalRequests.where((r) => r.status == 'pending').length;
+
+    final bloodFrequency = <String, int>{};
+    for (final request in hospitalRequests) {
+      bloodFrequency.update(request.bloodType, (value) => value + 1,
+          ifAbsent: () => 1);
+    }
+
+    final sortedBloodTypes = bloodFrequency.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+
+    final bloodTypes = sortedBloodTypes.take(3).map((e) => e.key).toList();
+
+    final statusText = hospital.isOpen24h ? 'OUVERT 24/7' : 'HORAIRES LIMITES';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -331,7 +441,7 @@ class _HospitalCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      hospital['name'] as String,
+                      hospital.name,
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -340,55 +450,42 @@ class _HospitalCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      hospital['address'] as String,
-                      style: const TextStyle(fontSize: 12, color: Colors.black45),
+                      '${hospital.address} - ${hospital.wilaya}',
+                      style:
+                          const TextStyle(fontSize: 12, color: Colors.black45),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: isOpen
-                          ? const Color(0xFFFFE4E4)
-                          : const Color(0xFFEEEEEE),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      hospital['status'] as String,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: isOpen ? _primaryRed : Colors.black45,
-                      ),
-                    ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: hospital.isOpen24h
+                      ? const Color(0xFFFFE4E4)
+                      : const Color(0xFFEEEEEE),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  statusText,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: hospital.isOpen24h ? _primaryRed : Colors.black45,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    hospital['distance'] as String,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: _primaryRed,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
-
-          if (urgent != null) ...[
-            const SizedBox(height: 10),
+          const SizedBox(height: 10),
+          if (urgentCount > 0)
             Row(
               children: [
-                const Icon(Icons.diamond_outlined, size: 14, color: _primaryRed),
+                const Icon(Icons.warning_amber_rounded,
+                    size: 14, color: _primaryRed),
                 const SizedBox(width: 6),
                 Text(
-                  urgent,
+                  '$urgentCount demandes urgentes en cours',
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -397,61 +494,49 @@ class _HospitalCard extends StatelessWidget {
                   ),
                 ),
               ],
+            )
+          else
+            const Text(
+              'Aucune urgence active actuellement',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Colors.black45,
+              ),
             ),
-          ],
-
-          if (bloodTypes.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                ...bloodTypes.map((bt) => Container(
-                      margin: const EdgeInsets.only(right: 6),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFE4E4),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        bt,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: _primaryRed,
-                        ),
-                      ),
-                    )),
-                const Spacer(),
-                SizedBox(
-                  height: 38,
-                  child: ElevatedButton.icon(
-                    onPressed: () {},
-                    icon: const Icon(Icons.navigation, size: 14),
-                    label: const Text(
-                      "S'Y RENDRE",
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              if (bloodTypes.isNotEmpty)
+                ...bloodTypes.map(
+                  (bt) => Container(
+                    margin: const EdgeInsets.only(right: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFE4E4),
+                      borderRadius: BorderRadius.circular(20),
                     ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _primaryRed,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
+                    child: Text(
+                      bt,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: _primaryRed,
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      elevation: 0,
                     ),
                   ),
+                )
+              else
+                const Text(
+                  'Pas de type prioritaire',
+                  style: TextStyle(fontSize: 11, color: Colors.black45),
                 ),
-              ],
-            ),
-          ] else ...[
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerRight,
-              child: SizedBox(
+              const Spacer(),
+              SizedBox(
                 height: 38,
                 child: ElevatedButton.icon(
-                  onPressed: () {},
+                  onPressed: onNavigate,
                   icon: const Icon(Icons.navigation, size: 14),
                   label: const Text(
                     "S'Y RENDRE",
@@ -468,54 +553,14 @@ class _HospitalCard extends StatelessWidget {
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ],
       ),
     );
   }
-}
 
-class _MapPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white.withOpacity(0.08)
-      ..strokeWidth = 1
-      ..style = PaintingStyle.stroke;
-
-    // Draw simple grid/road lines
-    for (int i = 0; i < 8; i++) {
-      canvas.drawLine(
-        Offset(0, size.height * i / 8),
-        Offset(size.width, size.height * i / 8),
-        paint,
-      );
-      canvas.drawLine(
-        Offset(size.width * i / 8, 0),
-        Offset(size.width * i / 8, size.height),
-        paint,
-      );
-    }
-
-    // Draw some diagonal roads
-    final roadPaint = Paint()
-      ..color = Colors.white.withOpacity(0.15)
-      ..strokeWidth = 2
-      ..style = PaintingStyle.stroke;
-
-    canvas.drawLine(
-      Offset(size.width * 0.2, 0),
-      Offset(size.width * 0.8, size.height),
-      roadPaint,
-    );
-    canvas.drawLine(
-      Offset(0, size.height * 0.3),
-      Offset(size.width, size.height * 0.6),
-      roadPaint,
-    );
+  String _normalize(String value) {
+    return value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
   }
-
-  @override
-  bool shouldRepaint(_MapPainter oldDelegate) => false;
 }

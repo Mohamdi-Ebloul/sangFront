@@ -2,7 +2,11 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+
+import 'data/services/api_service.dart';
+import 'data/services/firebase_messaging_service.dart';
 import 'firebase_options.dart';
+import 'localization/app_localizations.dart';
 import 'presentation/screens/hospital_aprox.dart';
 import 'presentation/screens/login_screen.dart';
 import 'presentation/screens/register_screen.dart';
@@ -17,7 +21,9 @@ import 'presentation/screens/donor_detail_screen.dart';
 import 'presentation/cubits/auth_cubit.dart';
 import 'presentation/cubits/donor_cubit.dart';
 import 'presentation/cubits/blood_request_cubit.dart';
+import 'presentation/cubits/blood_stock_cubit.dart';
 import 'presentation/cubits/notification_cubit.dart';
+import 'presentation/controllers/app_locale_controller.dart';
 import 'utils/service_locator.dart';
 import 'data/models/donor_model.dart';
 
@@ -40,6 +46,8 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final localeController = getIt<AppLocaleController>();
+
     return MultiBlocProvider(
       providers: [
         BlocProvider<AuthCubit>(
@@ -51,52 +59,62 @@ class MyApp extends StatelessWidget {
         BlocProvider<BloodRequestCubit>(
           create: (context) => getIt<BloodRequestCubit>(),
         ),
+        BlocProvider<BloodStockCubit>(
+          create: (context) => getIt<BloodStockCubit>(),
+        ),
+       
         BlocProvider<NotificationCubit>(
-          create: (context) => getIt<NotificationCubit>(),
-        ),
+  create: (context) => NotificationCubit(
+    firebaseMessagingService: FirebaseMessagingService(),
+    apiService: getIt<ApiService>(), // ← getIt au lieu de context.read
+  ),
+),
       ],
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        title: 'Application de don de sang',
-        locale: const Locale('fr'),
-        supportedLocales: const [
-          Locale('fr'),
-        ],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        theme: ThemeData(
-          primarySwatch: Colors.red,
-          useMaterial3: true,
-          appBarTheme: const AppBarTheme(
-            elevation: 0,
-          ),
-        ),
-        home: const SplashScreen(),
-        routes: {
-          '/login': (context) => const LoginScreen(),
-          '/register': (context) => const RegisterScreen(),
-          '/home': (context) => const HomeScreen(),
-          '/profile': (context) => const ProfileScreen(),
-          '/edit_profile': (context) => const EditProfileScreen(),
-          '/search_donors': (context) => const SearchDonorsScreen(),
-          '/hospital_approx': (context) => const HospitalApproxScreen(),
-          '/create_request': (context) => const CreateBloodRequestScreen(),
-          '/notifications': (context) => const NotificationsScreen(),
-        },
-        onGenerateRoute: (settings) {
-          if (settings.name == '/donor_detail') {
-            final donor = settings.arguments as DonorModel;
-            return MaterialPageRoute(
-              builder: (context) => DonorDetailScreen(donor: donor),
-            );
-          }
-          return null;
+      child: AnimatedBuilder(
+        animation: localeController,
+        builder: (context, _) {
+          return MaterialApp(
+            debugShowCheckedModeBanner: false,
+            title: 'Application de don de sang',
+            locale: localeController.locale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            theme: ThemeData(
+              primarySwatch: Colors.red,
+              useMaterial3: true,
+              appBarTheme: const AppBarTheme(
+                elevation: 0,
+              ),
+            ),
+            home: const SplashScreen(),
+            routes: {
+              '/login': (context) => const LoginScreen(),
+              '/register': (context) => const RegisterScreen(),
+              '/home': (context) => const HomeScreen(),
+              '/profile': (context) => const ProfileScreen(),
+              '/edit_profile': (context) => const EditProfileScreen(),
+              '/search_donors': (context) => const SearchDonorsScreen(),
+              '/hospital_approx': (context) => const HospitalApproxScreen(),
+              '/create_request': (context) => const CreateBloodRequestScreen(),
+              '/notifications': (context) => const NotificationsScreen(),
+            },
+            onGenerateRoute: (settings) {
+              if (settings.name == '/donor_detail') {
+                final donor = settings.arguments as DonorModel;
+                return MaterialPageRoute(
+                  builder: (context) => DonorDetailScreen(donor: donor),
+                );
+              }
+              return null;
+            },
+          );
         },
       ),
     );
   }
 }
-

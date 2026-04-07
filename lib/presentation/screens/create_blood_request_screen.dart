@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+
+import '../../localization/app_localizations.dart';
 import '../../presentation/cubits/blood_request_cubit.dart';
+import '../widgets/app_bottom_navigation_bar.dart';
 
 /// Create Blood Request Screen
 class CreateBloodRequestScreen extends StatefulWidget {
@@ -18,7 +21,6 @@ class _CreateBloodRequestScreenState extends State<CreateBloodRequestScreen> {
   String? _selectedBloodType;
   int _quantity = 2;
   String _urgencyLevel = 'URGENT';
-  int _currentIndex = 1;
 
   static const _primaryRed = Color(0xFFCC1E1E);
   static const _backgroundBeige = Color(0xFFF5F0EB);
@@ -42,7 +44,7 @@ class _CreateBloodRequestScreenState extends State<CreateBloodRequestScreen> {
       body: BlocListener<BloodRequestCubit, BloodRequestState>(
         listener: (context, state) {
           if (state is BloodRequestCreated) {
-            Fluttertoast.showToast(msg: 'Demande envoyée avec succès !');
+            Fluttertoast.showToast(msg: context.tr('create_request_success'));
             Navigator.pop(context);
           } else if (state is BloodRequestFailure) {
             Fluttertoast.showToast(msg: state.message);
@@ -416,7 +418,7 @@ class _CreateBloodRequestScreenState extends State<CreateBloodRequestScreen> {
               ),
 
               // Bottom nav
-              _buildBottomNav(),
+              const AppBottomNavigationBar(currentIndex: 1),
             ],
           ),
         ),
@@ -426,11 +428,11 @@ class _CreateBloodRequestScreenState extends State<CreateBloodRequestScreen> {
 
   void _submit() {
     if (_selectedBloodType == null) {
-      Fluttertoast.showToast(msg: 'Sélectionnez un groupe sanguin');
+      Fluttertoast.showToast(msg: context.tr('create_request_select_blood'));
       return;
     }
     if (_locationController.text.isEmpty) {
-      Fluttertoast.showToast(msg: 'La localisation est obligatoire');
+      Fluttertoast.showToast(msg: context.tr('create_request_location_required'));
       return;
     }
     context.read<BloodRequestCubit>().createBloodRequest(
@@ -441,62 +443,4 @@ class _CreateBloodRequestScreenState extends State<CreateBloodRequestScreen> {
         );
   }
 
-  Widget _buildBottomNav() {
-    const primaryRed = Color(0xFFCC1E1E);
-    final items = [
-      {'icon': Icons.home_outlined, 'label': 'HOME', 'route': '/home'},
-      {'icon': Icons.water_drop_outlined, 'label': 'REQUESTS', 'route': null},
-      {'icon': Icons.people_outline, 'label': 'DONORS', 'route': '/search_donors'},
-      {'icon': Icons.local_hospital_outlined, 'label': 'HOSPITALS', 'route': '/hospital_approx'},
-      {'icon': Icons.person_outline, 'label': 'PROFILE', 'route': '/profile'},
-      
-    ];
-
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFEEEEEE))),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: List.generate(items.length, (i) {
-          final isActive = i == _currentIndex;
-          return GestureDetector(
-            onTap: () {
-              final route = items[i]['route'] as String?;
-              if (route != null) Navigator.pushReplacementNamed(context, route);
-            },
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                isActive
-                    ? Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: const BoxDecoration(
-                          color: primaryRed,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(items[i]['icon'] as IconData,
-                            color: Colors.white, size: 20),
-                      )
-                    : Icon(items[i]['icon'] as IconData,
-                        color: Colors.black38, size: 22),
-                const SizedBox(height: 4),
-                Text(
-                  items[i]['label'] as String,
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    color: isActive ? primaryRed : Colors.black38,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }),
-      ),
-    );
-  }
 }

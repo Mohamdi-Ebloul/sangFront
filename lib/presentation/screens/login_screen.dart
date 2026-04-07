@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
+
+import '../../localization/app_localizations.dart';
 import '../../presentation/cubits/auth_cubit.dart';
+import 'forgot_password_screen.dart';
 
 /// Login Screen
 class LoginScreen extends StatefulWidget {
@@ -48,7 +51,7 @@ class _LoginScreenState extends State<LoginScreen> {
       body: BlocListener<AuthCubit, AuthState>(
         listener: (context, state) {
           if (state is AuthSuccess) {
-            Fluttertoast.showToast(msg: 'Connexion réussie !');
+            Fluttertoast.showToast(msg: context.tr('login_success'));
             Navigator.pushReplacementNamed(context, '/home');
           } else if (state is AuthFailure) {
             Fluttertoast.showToast(msg: state.message);
@@ -85,9 +88,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 24),
 
                       // Title
-                      const Center(
+                      Center(
                         child: Text(
-                          'Bon retour',
+                          context.tr('login_title'),
                           style: TextStyle(
                             fontSize: 32,
                             fontWeight: FontWeight.bold,
@@ -99,9 +102,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 8),
 
                       // Subtitle
-                      const Center(
+                      Center(
                         child: Text(
-                          'Connectez-vous pour continuer à sauver des vies',
+                          context.tr('login_subtitle'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 15,
@@ -130,8 +133,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             // Phone field
-                            const Text(
-                              'NUMERO DE TELEPHONE',
+                            Text(
+                              context.tr('login_phone'),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
@@ -145,7 +148,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               initialCountryCode: 'MR',
                               disableLengthCheck: true,
                               keyboardType: TextInputType.phone,
-                              invalidNumberMessage: 'Numero invalide',
+                              invalidNumberMessage: context.tr('login_invalid_phone'),
                               onCountryChanged: (country) {
                                 _selectedDialCode = country.dialCode.startsWith('+')
                                     ? country.dialCode
@@ -156,7 +159,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     phone.completeNumber.replaceAll(' ', '');
                               },
                               decoration: InputDecoration(
-                                hintText: 'Ex: 0612345678',
+                                hintText: context.tr('login_phone_hint'),
                                 hintStyle: const TextStyle(color: Colors.black26),
                                 filled: true,
                                 fillColor: const Color(0xFFF5F5F5),
@@ -174,8 +177,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             const SizedBox(height: 20),
 
                             // Password field
-                            const Text(
-                              'MOT DE PASSE',
+                            Text(
+                              context.tr('login_password'),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
@@ -221,14 +224,19 @@ class _LoginScreenState extends State<LoginScreen> {
                               alignment: Alignment.centerRight,
                               child: TextButton(
                                 onPressed: () {
-                                  // TODO: navigate to forgot password
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const ForgotPasswordScreen(),
+                                    ),
+                                  );
                                 },
                                 style: TextButton.styleFrom(
                                   padding: EdgeInsets.zero,
                                   minimumSize: const Size(0, 36),
                                 ),
-                                child: const Text(
-                                  'Mot de passe oublié',
+                                child: Text(
+                                  context.tr('login_forgot_password'),
                                   style: TextStyle(
                                     color: _primaryRed,
                                     fontSize: 13,
@@ -260,7 +268,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                                   );
                                             } else {
                                               Fluttertoast.showToast(
-                                                msg: 'Veuillez remplir tous les champs',
+                                                msg: context.tr('login_fill_all'),
                                               );
                                             }
                                           },
@@ -281,8 +289,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                               color: Colors.white,
                                             ),
                                           )
-                                        : const Text(
-                                            'Se connecter',
+                                        : Text(
+                                          context.tr('login_action'),
                                             style: TextStyle(
                                               fontSize: 16,
                                               fontWeight: FontWeight.w600,
@@ -298,7 +306,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             // Register link
                             Center(
                               child: Text(
-                                'Pas encore de compte ?',
+                                context.tr('login_no_account'),
                                 style: TextStyle(
                                   color: Colors.black54,
                                   fontSize: 14,
@@ -321,8 +329,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                     borderRadius: BorderRadius.circular(30),
                                   ),
                                 ),
-                                child: const Text(
-                                  'Créer un compte',
+                                child: Text(
+                                  context.tr('login_create_account'),
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w600,
@@ -348,8 +356,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     TextButton(
                       onPressed: () {},
-                      child: const Text(
-                        "CONDITIONS\nD'UTILISATION",
+                      child: Text(
+                        context.tr('login_terms'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 10,
@@ -361,8 +369,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     TextButton(
                       onPressed: () {},
-                      child: const Text(
-                        "POLITIQUE DE\nCONFIDENTIALITÉ",
+                      child: Text(
+                        context.tr('login_privacy'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 10,
